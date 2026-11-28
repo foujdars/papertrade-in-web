@@ -681,7 +681,8 @@ export function MarketChart({
   useEffect(() => {setSelectedStudy(null);lastStudyTap.current=null;}, [instrument.instrumentKey,timeframe,candlesOnly]);
   useEffect(() => { setEditingLine(null); }, [instrument.instrumentKey]);
   useEffect(() => {if(selectedStudy&&!indicators[selectedStudy])setSelectedStudy(null);}, [indicators,selectedStudy]);
-  const [studySummaries, setStudySummaries] = useState<Array<{id:string;pane:number;top:number;message?:string;value?:number;extra?:number}>>([]);
+  const [studySummaries, setStudySummaries] = useState<ReturnType<ChartStudyRenderer["summaries"]>>([]);
+  const [paneBounds, setPaneBounds] = useState<Array<{ top: number; bottom: number } | null>>([]);
   const isReplay = replayCandles !== undefined;
   const referenceFeed = isGlobalReferenceKey(instrument.instrumentKey);
   const externalFeed = externalCandles !== undefined || instrument.instrumentKey.startsWith("DELTA|") || referenceFeed;
@@ -1198,11 +1199,7 @@ export function MarketChart({
   }
 
   function refreshStudyHeaders() {
-    const chart = chartApi.current;
-    if (!chart) return;
-    const panes = chart.panes(), tops = [0];
-    for (let i = 1; i < panes.length; i++) tops[i] = tops[i-1] + panes[i-1].getHeight();
-    const next = (studyRenderer.current?.summaries() ?? []).map(s => ({ ...s, top: tops[s.pane] ?? 0 }));
+    const next = studyRenderer.current?.summaries() ?? [];
     setStudySummaries(old => JSON.stringify(old) === JSON.stringify(next) ? old : next);
   }
   function fitStudyPanes() {
@@ -1218,7 +1215,7 @@ export function MarketChart({
         for (const pane of comparePanes) pane.setHeight(compareHeight);
         chart.panes()[0]?.setHeight(Math.max(150,height-others-compareHeight*comparePanes.length));
       }
-      window.requestAnimationFrame(()=>{if(chartApi.current===chart){refreshStudyHeaders();scheduleOverlayRefresh();}});
+      window.requestAnimationFrame(() => { if (chartApi.current === chart) scheduleOverlayRefresh(); });
     } });
   }
   function pineRuntimeContext(): PineRuntimeContext {
@@ -2460,8 +2457,10 @@ export function MarketChart({
         if(tool&&studyAimRef.current&&STUDY_LINE_TOOLS.has(tool)){placeStudyPoint(tool,studyAimRef.current);return;}
         if (drawingAimRef.current && normalizeTool(activeToolRef.current)) commitOrEdit(new PointerEvent("pointerup"), drawingAimRef.current);
       };
+      // Lightweight Charts owns separator drags, including when a crosshair or drawing tool is active.
+      const onPaneDivider = (event: Event) => event.target instanceof HTMLElement && event.target.style.cursor === "row-resize";
       const onPointerDown = (event: PointerEvent) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || onPaneDivider(event)) return;
         if (hiddenRef.current && normalizeTool(activeToolRef.current)) return;
         pointers.add(event.pointerId);
         if (pointers.size > 1) {
@@ -2537,6 +2536,7 @@ export function MarketChart({
       };
 
       const onPointerMove = (event: PointerEvent) => {
+        if (onPaneDivider(event) && !pointers.has(event.pointerId)) return;
         scheduleOverlayRefresh();
         if (pinching) return;
         if(studyEdit?.pointerId===event.pointerId) {
@@ -2697,6 +2697,7 @@ export function MarketChart({
       };
 
       const onPointerUp = (event: PointerEvent) => {
+        if (onPaneDivider(event) && !pointers.has(event.pointerId)) return;
         scheduleOverlayRefresh();
         if (cursorGesture?.id === event.pointerId) {
           keepCursorAfterTouch = (cursorGesture.moved || !cursorGesture.existing) && event.type !== "pointercancel";
@@ -2828,6 +2829,7 @@ export function MarketChart({
       host.addEventListener("pointercancel", onPointerUp, true);
       // Stop browser page magnification inside the canvas; the chart still receives the pinch.
       const containChartTouch = (event: TouchEvent) => {
+        if (onPaneDivider(event)) return;
         if (event.type === "touchmove" && cursorGesture?.moved && !pinching) {
           // The old pane's native touch handler otherwise repaints its cursor
           // after our pointer handler has already moved it to the new pane.
@@ -2849,6 +2851,7 @@ export function MarketChart({
       };
       // Native mouse hover must not move the crosshair to the confirmation-click location either.
       const containDrawingMouse = (event: MouseEvent) => {
+        if (onPaneDivider(event)) return;
         const tool = normalizeTool(activeToolRef.current);
         if (tool && !CONTINUOUS_TOOLS.has(tool)) { event.preventDefault(); event.stopPropagation(); }
       };
@@ -2970,6 +2973,41 @@ export function MarketChart({
       drawingRegistry.current = null;
     };
   }, [chartTheme, instrument.instrumentKey, instrument.symbol, preservePageScroll, timeframe, chartStyle]);
+
+  // Moving a separator changes individual pane heights without resizing the chart host.
+  useEffect(() => {
+    const chart = chartApi.current;
+    const host = chartHost.current;
+    if (!chart || !host) return;
+    const measure = () => {
+      if (chartApi.current !== chart) return;
+      const origin = host.getBoundingClientRect().top;
+      const bounds = chart.panes().map(pane => {
+        const rect = pane.getHTMLElement()?.getBoundingClientRect();
+        return rect ? { top: rect.top - origin, bottom: rect.bottom - origin } : null;
+      });
+      setPaneBounds(previous => previous.length === bounds.length && bounds.every((pane, i) =>
+        pane?.top === previous[i]?.top && pane?.bottom === previous[i]?.bottom) ? previous : bounds);
+    };
+    const resize = new ResizeObserver(measure);
+    const observePanes = () => {
+      if (chartApi.current !== chart) return;
+      resize.disconnect();
+      for (const pane of chart.panes()) {
+        const element = pane.getHTMLElement();
+        if (element) resize.observe(element);
+      }
+      measure();
+    };
+    const layout = new MutationObserver(observePanes);
+    const frame = requestAnimationFrame(() => {
+      if (chartApi.current !== chart) return;
+      const rows = chart.panes()[0]?.getHTMLElement()?.parentElement;
+      if (rows) layout.observe(rows, { childList: true });
+      observePanes();
+    });
+    return () => { cancelAnimationFrame(frame); layout.disconnect(); resize.disconnect(); };
+  }, [chartGeneration]);
 
   useEffect(() => {
     const series = candleSeries.current;
@@ -3678,13 +3716,33 @@ export function MarketChart({
         {sessionShades.map((shade) => <div key={shade.key} className="chart-session-shade" style={{ left: shade.left, width: shade.width, background: shade.color }} />)}
         {sessionShades.flatMap((shade) => shade.edges.map((edge) => <span key={`${shade.key}-${edge.label}-${edge.x}`} className="chart-session-edge" style={{ left: edge.x }}>{edge.label}</span>))}
         {dateArrow && <div className="chart-date-arrow" style={{ left: dateArrow.x, top: Math.max(20, dateArrow.y - dateArrow.size - 3), fontSize: dateArrow.size }} aria-label="Selected date candle">↓</div>}
-        {olderHistory !== "idle" && !historyMessage && <div className="chart-older-history" role="status">{olderHistory === "loading" ? "Loading older candles…" : olderHistory === "end" ? "Start of available history" : <button type="button" onClick={() => retryOlderHistory.current()}>Load older candles · Retry</button>}</div>}
+        {olderHistory !== "idle" && !historyMessage && paneBounds[0] && <div className="chart-older-history" style={{ top: paneBounds[0].bottom - 4 }} role="status">{olderHistory === "loading" ? "Loading older candles…" : olderHistory === "end" ? "Start of available history" : <button type="button" onClick={() => retryOlderHistory.current()}>Load older candles · Retry</button>}</div>}
         {historyMessage && <div className="chart-history-message" role="status">{historyMessage}</div>}
         {compareLabels.map((label) => <div key={label.key} className={`compare-axis-label ${label.side}`} style={{ top: label.y, color: label.color }} aria-label={`${label.text} comparison value`}>{label.text}</div>)}
         {volumeOverlay && <button type="button" className="volume-overlay-heading" style={{top:volumeOverlay.headingTop}} onClick={e=>activateStudyRef.current('volume',e.clientX,e.clientY)}><span>{studyTitle('volume',studySettings.volume??studyDefaults('volume'))}</span><b className="volume-overlay-value" style={{color:volumeOverlay.color}}>{new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format(volumeOverlay.value)}</b></button>}
         {compareMode === "pane" && overlayCompared.map((item,index)=>comparePaneTops[item.instrumentKey] === undefined ? null : <div key={item.instrumentKey} className="compare-pane-heading" style={{top:comparePaneTops[item.instrumentKey]+5}}><span style={{color:item.color??compareColor(index)}}><button type="button" onClick={()=>setEditingLine(item.instrumentKey)} aria-label={`Change ${item.symbol} line color`}><i style={{background:item.color??compareColor(index)}}/>{item.symbol}</button><button type="button" onClick={()=>setComparedSymbols((current)=>current.filter((row)=>row.instrumentKey!==item.instrumentKey))} aria-label={`Remove ${item.symbol} from compare`}><X size={12}/></button></span></div>)}
-        {studySummaries.filter(s=>s.pane>0&&s.id==='script').map(s=><div className="study-pane-heading" key={s.id} style={{top:s.top+4}}><button className="study-pane-title" onClick={()=>setPineEditorOpen(true)}>{appliedPine?.name ?? 'Pine script'}</button><button aria-label="Edit Pine script" onClick={()=>setPineEditorOpen(true)}><Settings2 size={13}/></button><button aria-label="Remove Pine script" onClick={()=>applyPine(null)}><X size={13}/></button></div>)}
-        {studySummaries.filter(s=>s.pane>0&&s.id!=='script').map(s=>{const c=studySettings[s.id]??studyDefaults(s.id);return <div className="study-pane-heading" key={s.id} style={{top:s.top+4}}><button className="study-pane-title" onClick={e=>activateStudyRef.current(s.id,e.clientX,e.clientY)} title="Tap for indicator actions">{studyTitle(s.id,c)}</button><button aria-label={'Hide '+studyTitle(s.id,c)} onClick={()=>setStudy(s.id,{...c,hidden:true})}><EyeOff size={13}/></button><button aria-label={'Settings for '+studyTitle(s.id,c)} onClick={()=>setEditingStudy(s.id)}><Settings2 size={13}/></button>{onRemoveIndicator&&<button aria-label={'Remove '+studyTitle(s.id,c)} onClick={()=>onRemoveIndicator(s.id)}><X size={13}/></button>}{s.message&&<small title={s.message}>{s.message}</small>}</div>;})}
+        {studySummaries.map(study => {
+          const pane = paneBounds[study.pane];
+          if (study.pane === 0 || !pane) return null;
+          if (study.id === "script") return (
+            <div className="study-pane-heading" key={study.id} style={{ top: pane.top + 4 }}>
+              <button className="study-pane-title" onClick={() => setPineEditorOpen(true)}>{appliedPine?.name ?? "Pine script"}</button>
+              <button aria-label="Edit Pine script" onClick={() => setPineEditorOpen(true)}><Settings2 size={13}/></button>
+              <button aria-label="Remove Pine script" onClick={() => applyPine(null)}><X size={13}/></button>
+            </div>
+          );
+          const config = studySettings[study.id] ?? studyDefaults(study.id);
+          const title = studyTitle(study.id, config);
+          return (
+            <div className="study-pane-heading" key={study.id} style={{ top: pane.top + 4 }}>
+              <button className="study-pane-title" onClick={e => activateStudyRef.current(study.id, e.clientX, e.clientY)} title="Tap for indicator actions">{title}</button>
+              <button aria-label={`Hide ${title}`} onClick={() => setStudy(study.id, { ...config, hidden: true })}><EyeOff size={13}/></button>
+              <button aria-label={`Settings for ${title}`} onClick={() => setEditingStudy(study.id)}><Settings2 size={13}/></button>
+              {onRemoveIndicator && <button aria-label={`Remove ${title}`} onClick={() => onRemoveIndicator(study.id)}><X size={13}/></button>}
+              {study.message && <small title={study.message}>{study.message}</small>}
+            </div>
+          );
+        })}
         {selectedStudy&&<div className="study-quick-actions" role="group" aria-label="Indicator actions">
           <button aria-label="Indicator settings" title="Settings" onClick={()=>{setEditingStudy(selectedStudy);setSelectedStudy(null);lastStudyTap.current=null;}}><Settings2 size={16}/></button>
           {onRemoveIndicator&&<button aria-label="Remove indicator" title="Remove" onClick={()=>{onRemoveIndicator(selectedStudy);setSelectedStudy(null);lastStudyTap.current=null;}}><Trash2 size={15}/></button>}

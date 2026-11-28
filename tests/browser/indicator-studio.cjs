@@ -2,16 +2,46 @@ const {setChartColor}=require('./chart-color-helper.cjs');
 const fs=require('fs'),http=require('http'),esbuild=require('esbuild'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 (async()=>{
- const build=await esbuild.build({entryPoints:['tests/browser/indicator-studio.fixture.jsx'],bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'feed',setup(b){b.onResolve({filter:/upstox-live-feed$/},()=>({path:'feed',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export async function openUpstoxLiveFeed(o){window.qaFeed=o.onTick;return ()=>{}}',loader:'js'}));}}]});
+ const build=await esbuild.build({entryPoints:['tests/browser/indicator-studio.fixture.jsx'],bundle:true,write:false,external:['monaco-editor/*'],format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'feed',setup(b){b.onResolve({filter:/upstox-live-feed$/},()=>({path:'feed',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export async function openUpstoxLiveFeed(o){window.qaFeed=o.onTick;return ()=>{}}',loader:'js'}));}}]});
  const css=[...fs.readFileSync('app/layout.tsx','utf8').matchAll(/import "\.\/(.+\.css)"/g)].map(([,f])=>fs.readFileSync('app/'+f,'utf8')).join('\n').replace(/@import[^;]+;/g,'');
  const start=Date.parse('2026-09-18T09:15:00+05:30')/1000,candles=Array.from({length:330},(_,i)=>{const close=100+i*.03+4*Math.sin(i/9);return {time:start+i*300,open:close-.3,high:close+1,low:close-1,close,volume:1000+i*7};});
  const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/')){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({ok:true,candles,quotes:{},segments:['historical']}));}res.setHeader('Content-Type',req.url==='/qa.js'?'application/javascript':'text/html');res.end(req.url==='/qa.js'?build.outputFiles[0].text:`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}.price-chart-wrap,.price-chart,.chart-stack{height:100%!important}</style><div id="root"></div><script src="/qa.js"></script>`);}).listen(3235,'127.0.0.1');
- const browser=await chromium.launch({headless:true});try{
+ const browser=await chromium.launch({headless:true, executablePath:process.env.CHROME_PATH});try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:3235');await page.waitForFunction(()=>window.qaCandles?.data().length>300);
  const open=async()=>{await page.getByRole('button',{name:'Functions',exact:true}).click();await page.getByRole('dialog',{name:'Functions',exact:true}).waitFor();},search=q=>page.getByLabel('Search indicators').fill(q);
  await open();await search('RSI');await page.getByRole('button',{name:'Apply Relative Strength Index',exact:true}).click();await search('directional');await page.getByRole('button',{name:'Apply Average Directional Index',exact:true}).click();
  await page.getByRole('button',{name:'Close functions'}).click();await page.waitForFunction(()=>window.qaChart.panes().length===3);await page.waitForTimeout(300);await page.screenshot({path:'outputs/indicator-panes.png'});
+ // Move the native divider while candle history and the chart host stay unchanged.
+ const rsiBounds = () => page.evaluate(() => {
+   const pane = window.qaStudies.bundles.find(b => b.id === 'rsi').series[0].getPane().getHTMLElement();
+   const {left, top, width} = pane.getBoundingClientRect();
+   return { x: left + width / 2, top };
+ });
+ const waitForHeading = expectedTop => page.waitForFunction(expected => {
+   const pane = window.qaStudies.bundles.find(b => b.id === 'rsi').series[0].getPane().getHTMLElement();
+   const top = pane.getBoundingClientRect().top;
+   const heading = [...document.querySelectorAll('.study-pane-heading')].find(el => el.textContent.includes('RSI'));
+   return Math.abs(top - expected) <= 3 && Math.abs(heading.getBoundingClientRect().top - top - 4) <= 1;
+ }, expectedTop);
+ const initial = await rsiBounds();
+ await page.mouse.move(initial.x, initial.top - 1);
+ await page.mouse.down();
+ for (const delta of [-28, -64]) {
+   await page.mouse.move(initial.x, initial.top - 1 + delta, {steps:5});
+   await waitForHeading(initial.top + delta);
+ }
+ await page.mouse.up();
+ const resized = await rsiBounds();
+ const touch = await page.context().newCDPSession(page);
+ const drag = (type, dy) => touch.send('Input.dispatchTouchEvent', {
+   type, touchPoints: type === 'touchEnd' ? [] : [{ x: resized.x, y: resized.top - 1 + dy }],
+ });
+ await drag('touchStart', 0);
+ for (const dy of [12, 24, 36]) await drag('touchMove', dy);
+ await waitForHeading(resized.top + 36);
+ await drag('touchEnd', 0);
+ await touch.detach();
  const rsiBefore=await page.evaluate(()=>window.qaStudies.bundles.find(b=>b.id==='rsi').series[0].data().at(-1).value);
  await open();await search('RSI');await page.getByRole('dialog',{name:'Functions',exact:true}).getByRole('button',{name:'Settings for Relative Strength Index',exact:true}).click();const editor=page.getByRole('dialog',{name:'Relative Strength Index settings',exact:true});await editor.waitFor();
  await editor.getByLabel('Length',{exact:true}).fill('7');await editor.getByRole('button',{name:'Apply',exact:true}).click();await page.getByRole('button',{name:'Close functions'}).click();

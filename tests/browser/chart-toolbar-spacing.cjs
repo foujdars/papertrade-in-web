@@ -34,14 +34,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
           return {
             gap: style.left - rect(previous).right,
             right: rect(root).right - timeframe.right,
-            searchWidth: search.width,
+            searchFits: search.width >= 2 * rect(root.querySelector(".chart-compare-link")).width - 1,
             fits: tools.every((tool, i) => tool.width > 0 && tool.right <= innerWidth && (!i || tool.left >= tools[i - 1].right)),
             overflow: root.scrollWidth > root.clientWidth,
           };
         });
         assert.ok(layout.gap >= 11.5, `Search/tool gap at ${width}px, F&O=${derivatives}: ${JSON.stringify(layout)}`);
         assert.ok(layout.right <= 6 && layout.right >= 0, 'Tools align to the right padding');
-        assert.ok(layout.searchWidth >= 90 && layout.fits && !layout.overflow, 'Search and every tool fit without overlap');
+        assert.ok(layout.searchFits && layout.fits && !layout.overflow, 'Search and every tool fit without overlap');
       }
     }
     await page.setViewportSize({ width: 390, height: 844 });
