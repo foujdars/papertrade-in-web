@@ -18,6 +18,17 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
   const book=page.getByRole('region',{name:'Trading activity'});
   assert.equal(await book.getByRole('button',{name:'3 Open positions'}).getAttribute('aria-pressed'),'true');
   assert.deepEqual(await book.locator('tbody th b').allTextContents(), ['RELIANCE','BTCUSD','C-BTC-84000-170127']);
+  for(const theme of ['light','neon']){
+    if(theme === 'neon') await page.getByRole('button',{name:'Theme',exact:true}).click();
+    for(const width of [320,390,768,1280]){
+      await page.setViewportSize({width,height:844});
+      const wallet = page.getByRole('region',{name:'Paper wallets'});
+      assert.ok(await wallet.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && [...el.querySelectorAll('.home-activity-wallet b')].every(b => b.scrollWidth <= b.clientWidth + 1)), `Wallet values fit at ${width}px in ${theme}`);
+      if(width===390) await page.screenshot({path:`outputs/home-portfolio-${theme}.png`});
+    }
+  }
+  await page.getByRole('button',{name:'Theme',exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
   await book.getByRole('button',{name:'2 Closed trades'}).click();
   assert.deepEqual(await book.locator('tbody th b').allTextContents(), ['XAUTUSD','INFY']);
   assert.deepEqual(await book.locator('tbody tr td:last-child').allTextContents(), ['$8.50','-₹125.00']);

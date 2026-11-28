@@ -57,19 +57,20 @@ const listings = expiries.flatMap((expiry, index) => strikes.flatMap(strike => [
         const layout = await toolbar.evaluate(el => {
           const bounds = el.getBoundingClientRect();
           const search = el.querySelector(".chart-symbol-search");
-          const ticker = el.querySelector(".chart-symbol-compact").getClientRects().length
-            ? el.querySelector(".chart-symbol-compact") : el.querySelector(".chart-symbol-full");
           const plot = el.closest(".trade-cockpit").nextElementSibling.getBoundingClientRect();
           const controls = [...el.querySelectorAll("button")].filter(button => button.getClientRects().length).map(button => button.getBoundingClientRect());
           return {
-            ticker: ticker.getBoundingClientRect().width >= 24,
+            symbolIcon: search.querySelector(".stock-logo").getBoundingClientRect().width >= 20,
+            iconActions: [...el.querySelectorAll("button")].filter(button => button.getClientRects().length)
+              .every(button => !button.innerText.trim() || button.matches(".desktop-symbol-trigger")),
+            oneRow: controls.every(box => Math.abs((box.top + box.bottom) / 2 - (bounds.top + bounds.bottom) / 2) <= 2),
             search: search.scrollWidth <= search.clientWidth + 1,
             chartStartsBelowToolbar: plot.top >= bounds.bottom - 1,
             allInBounds: controls.every(box => box.left >= bounds.left && box.right <= bounds.right && box.top >= bounds.top && box.bottom <= bounds.bottom),
             overlap: controls.some((a, i) => controls.slice(i + 1).some(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)),
           };
         });
-        assert.deepEqual(layout, { ticker: true, search: true, chartStartsBelowToolbar: true, allInBounds: true, overlap: false }, `Readable, separate chart controls at ${width}px`);
+        assert.deepEqual(layout, { symbolIcon: true, iconActions: true, oneRow: true, search: true, chartStartsBelowToolbar: true, allInBounds: true, overlap: false }, `Readable, separate chart controls at ${width}px`);
       }
       if (width === 390) {
         await toolbar.getByRole("button", { name: /Change chart symbol/ }).click();

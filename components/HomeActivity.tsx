@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpRight, BriefcaseBusiness, CheckCheck, Clock3, Eye, EyeOff, Landmark, Wallet } from "lucide-react";
+import { Activity, ArrowUpRight, BriefcaseBusiness, CheckCheck, Clock3, Eye, EyeOff, Globe2, IndianRupee, Landmark, CircleDollarSign, Plus, Wallet } from "lucide-react";
 import { formatInr } from "@/lib/market";
 import { formatUsd } from "@/lib/global-order-engine";
 import type { PerpAccount } from "@/lib/global-markets";
@@ -91,9 +91,9 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
 
   return <div className="home-activity">
     <section className="home-activity-book" aria-label="Trading activity">
-      <header><h2>Trading activity</h2><button type="button" onClick={onOpenPnl}>View P&amp;L <ArrowUpRight size={15}/></button></header>
+      <header><h2><Activity size={18} aria-hidden="true"/>Trading activity</h2><button type="button" onClick={onOpenPnl}>View P&amp;L <ArrowUpRight size={15}/></button></header>
       <div className="home-activity-switch" role="group" aria-label="Activity to display">
-        {views.map(item => <button type="button" key={item.id} aria-pressed={view === item.id} onClick={() => { setSelection(item); setLimit(5); }}>
+        {views.map(item => <button type="button" key={item.id} data-view={item.id} aria-pressed={view === item.id} onClick={() => { setSelection(item); setLimit(5); }}>
           <item.icon size={17} aria-hidden="true"/>
           <strong>{complete ? counts[item.id].toLocaleString("en-IN") : "—"}</strong>
           <span>{item.label}</span>
@@ -104,23 +104,26 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
         <table className="home-activity-table" aria-label={selection.label}>
           <thead><tr><th scope="col">Instrument</th><th scope="col">Qty</th><th scope="col">{selection.valueLabel}</th></tr></thead>
           <tbody>{rows.slice(0, limit).map(row => <tr key={row.id}>
-            <th scope="row"><b>{row.symbol}</b><small>{row.currency === "INR" ? "India" : "Global"} · {row.detail}</small></th>
+            <th scope="row"><b>{row.symbol}</b><small className="home-instrument-detail">
+              <span>{row.currency === "INR" ? <Landmark size={12} aria-hidden="true"/> : <Globe2 size={12} aria-hidden="true"/>}{row.currency === "INR" ? "India" : "Global"}</span>
+              <span>{row.detail}</span>
+            </small></th>
             <td>{row.quantity.toLocaleString("en-IN")}<small>{row.currency === "USD" ? "contracts" : "units"}</small></td>
             <td className={view === "closed" && !privateBalances && typeof row.value === "number" && row.value !== 0 ? (row.value < 0 ? "negative" : "positive") : undefined}>{typeof row.value === "string" ? row.value : formatValue(row.value, row.currency)}</td>
           </tr>)}</tbody>
         </table>
         {counts[view] > limit && <button className="home-activity-more" type="button" onClick={() => setLimit(limit + 10)}>Show more ({counts[view] - limit})</button>}
-      </> : complete && <p className="home-activity-empty">{selection.empty}</p>}
+      </> : complete && <p className="home-activity-empty"><selection.icon size={20} aria-hidden="true"/>{selection.empty}</p>}
     </section>
     <section className="home-activity-wallets" aria-label="Paper wallets">
-      <header><h2>Paper wallets</h2><button type="button" disabled={!preferencesReady} onClick={onPrivacy} aria-label={privateBalances ? "Show balances on Home" : "Hide balances on Home"}>{privateBalances ? <Eye size={16}/> : <EyeOff size={16}/>}{privateBalances ? "Show" : "Hide"}</button></header>
+      <header><h2><Wallet size={18} aria-hidden="true"/>Paper wallets</h2><button type="button" disabled={!preferencesReady} onClick={onPrivacy} aria-label={privateBalances ? "Show balances on Home" : "Hide balances on Home"}>{privateBalances ? <Eye size={16}/> : <EyeOff size={16}/>}{privateBalances ? "Show" : "Hide"}</button></header>
       {(["INR", "USD"] as const).map(currency => {
         const available = currency === "INR" ? (indiaReady ? balance : null) : globalAvailable;
-        const Icon = currency === "INR" ? Landmark : Wallet;
-        return <div className="home-activity-wallet" key={currency}>
+        const Icon = currency === "INR" ? IndianRupee : CircleDollarSign;
+        return <div className="home-activity-wallet" key={currency} data-currency={currency}>
           <span className="home-activity-wallet-icon"><Icon size={18} aria-hidden="true"/></span>
-          <div><small>{currency} · Available cash</small><b>{available === null ? "—" : formatValue(available, currency)}</b></div>
-          <button type="button" disabled={available === null} onClick={() => onAddCash(currency)} aria-label={`Add ${currency} paper funds`}>Add funds</button>
+          <div><small><strong>{currency}</strong> Available cash</small><b>{available === null ? "—" : formatValue(available, currency)}</b></div>
+          <button type="button" disabled={available === null} onClick={() => onAddCash(currency)} aria-label={`Add ${currency} paper funds`}><Plus size={14} aria-hidden="true"/>Add funds</button>
         </div>;
       })}
     </section>
