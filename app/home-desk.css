@@ -27,7 +27,7 @@
 .terminal-shell .home-desk .home-desk-header .home-desk-markets {
   grid-area: markets;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
   height: auto;
   margin: 0;
@@ -81,7 +81,6 @@
 .home-desk-header :is(button,input):focus-visible { outline: 2px solid #41b89b; outline-offset: 2px; }
 
 .terminal-shell .home-hub.home-desk .home-dashboard-scroll { gap: 14px; }
-.terminal-shell .home-hub.home-desk .home-breadth-feature { min-width: 0; }
 .terminal-shell .home-hub.home-desk .india-breadth-card { border: 1px solid var(--line); border-radius: 16px; }
 .terminal-shell .home-hub.home-desk .home-portfolio-card { border-radius: 16px; }
 .terminal-shell .home-hub.home-desk .home-portfolio-row { font-variant-numeric: tabular-nums; }
@@ -109,13 +108,6 @@
     grid-row: 1;
     grid-template-columns: minmax(0,1fr) minmax(280px,390px);
   }
-  .terminal-shell[data-platform="web"] .home-desk .home-breadth-feature {
-    grid-column: 1 / 9;
-    grid-row: 4;
-  }
-  .terminal-shell[data-platform="web"] .home-hub.home-desk[data-desktop-tab="breadth"]:not(:has(.home-breadth-feature)) .home-sector-heat { grid-row: 4 / 7; }
-  .terminal-shell[data-platform="web"] .home-hub.home-desk[data-desktop-tab="overview"][data-market="india"] .home-main-grid { grid-column: 9 / -1; grid-row: 4 / span 2; }
-  .terminal-shell[data-platform="web"] .home-hub.home-desk[data-desktop-tab="overview"] .home-movers-slot { grid-row: 5; }
   .terminal-shell[data-platform="web"] .home-desk .desktop-explore-tabs {
     gap: 4px;
     align-items: center;
@@ -159,19 +151,106 @@
 .terminal-shell .home-hub.home-desk .market-directory-tabs > button { min-height: 34px; }
 
 @media (min-width: 940px) {
-  .terminal-shell[data-platform="web"] .home-hub.home-desk .home-desk-header { grid-template-columns: minmax(145px,.6fr) minmax(230px, .75fr) minmax(250px,1fr); grid-template-areas: "heading markets search"; }
+  .terminal-shell[data-platform="web"] .home-hub.home-desk .home-desk-header { grid-template-columns: minmax(145px,.6fr) minmax(340px, 1fr) minmax(250px,1fr); grid-template-areas: "heading markets search"; }
   .terminal-shell[data-platform="web"] .home-hub.home-desk .desktop-explore-tabs,
   .terminal-shell[data-platform="web"] .home-hub.home-desk .desktop-explore-tabs button { min-height: 34px; }
 }
-@media (max-width: 940px) {
-  .terminal-shell .home-hub.home-desk .desktop-explore-tabs { display: flex; gap: 4px; overflow-x: auto; margin: 0; }
-  .terminal-shell .home-hub.home-desk .desktop-explore-tabs button {
-    flex: 0 0 auto; min-height: 36px; padding: 3px 8px; color: var(--muted);
-    border-bottom: 2px solid transparent; font-size: 12px;
-  }
-  .terminal-shell .home-hub.home-desk .desktop-explore-tabs button[aria-selected="true"] { color: var(--purple); border-bottom-color: var(--purple); }
-  .terminal-shell .home-desk[data-desktop-tab="overview"] :is(.home-market-data,.india-flows-slot,.home-deal-slot),
-  .terminal-shell .home-desk[data-desktop-tab="breadth"] :is(.home-main-grid,.home-market-pair,.home-derivatives,.india-flows-slot,.home-deal-slot),
-  .terminal-shell .home-desk[data-desktop-tab="derivatives"] :is(.home-main-grid,.home-market-pair,.home-sector-heat,.india-flows-slot,.home-deal-slot),
-  .terminal-shell .home-desk[data-desktop-tab="flows"] :is(.home-main-grid,.home-market-pair,.home-market-data) { display: none; }
+.terminal-shell .home-hub.home-desk:not([data-desktop-visuals]) .desktop-explore-tabs { display: flex; gap: 4px; overflow-x: auto; margin: 0; }
+.terminal-shell .home-hub.home-desk:not([data-desktop-visuals]) .desktop-explore-tabs button {
+  flex: 0 0 auto; min-height: 36px; padding: 3px 8px; color: var(--muted);
+  border-bottom: 2px solid transparent; font-size: 12px;
+}
+.terminal-shell .home-hub.home-desk:not([data-desktop-visuals]) .desktop-explore-tabs button[aria-selected="true"] {
+  color: var(--purple); border-bottom-color: var(--purple);
+}
+
+.home-activity, .home-breadth-section {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+.home-activity > section {
+  min-width: 0;
+  padding: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.home-activity header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.home-activity h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
+.home-activity button, .home-activity-shortcuts button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--purple);
+  background: none;
+  border: 0;
+}
+.home-activity button:disabled { color: var(--muted); cursor: default; }
+.home-activity button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.home-activity header button, .home-activity-wallet button, .home-activity-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.home-activity-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.home-activity-switch button {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+  padding: 9px 10px;
+  text-align: left;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.home-activity-switch button[aria-pressed="true"] { background: var(--purple-soft); border-color: var(--purple); color: var(--purple); }
+.home-activity-switch svg { grid-column: 2; grid-row: 1; }
+.home-activity-switch strong { grid-column: 1; grid-row: 1; color: var(--ink); font-size: 22px; font-variant-numeric: tabular-nums; }
+.home-activity-switch span { grid-column: 1 / -1; font-size: 12px; font-weight: 600; }
+.home-activity-table { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.home-activity-table th, .home-activity-table td { padding: 9px 3px; text-align: right; overflow-wrap: anywhere; }
+.home-activity-table th:first-child { width: 48%; text-align: left; }
+.home-activity-table thead th, .home-activity-table small, .home-activity-wallet small { color: var(--muted); font-size: 11px; font-weight: 500; }
+.home-activity-table tbody tr { border-top: 1px solid var(--line); }
+.home-activity-table tbody { font-size: 13px; }
+.home-activity-table small, .home-activity-wallet small { display: block; margin-top: 2px; }
+.home-activity-empty, .home-activity-status { margin: 14px 0 0; padding: 10px 0; text-align: center; font-size: 13px; color: var(--muted); }
+.home-activity-wallet { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; padding: 9px 0; }
+.home-activity-wallet + .home-activity-wallet { border-top: 1px solid var(--line); }
+.home-activity-wallet b { display: block; margin-top: 3px; overflow-wrap: anywhere; font-size: 17px; font-variant-numeric: tabular-nums; }
+.home-activity-wallet-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--soft); color: var(--muted); }
+.home-activity-shortcuts { grid-column: 1 / -1; display: flex; gap: 12px; }
+@media (max-width: 420px) {
+  .terminal-shell .home-hub.home-desk .home-desk-header .home-desk-markets > button { padding-inline: 2px; font-size: 11px; min-height: 38px; }
+  .home-activity > section { padding: 12px; }
+  .home-activity-switch button { padding: 8px; }
+  .home-activity-switch span { font-size: 11px; }
+}
+@media (min-width: 760px) {
+  .home-activity { grid-template-columns: minmax(0, 1.65fr) minmax(250px, 1fr); }
+  .home-breadth-section { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .terminal-shell .home-desk .home-market-data.has-derivatives > .home-derivatives { grid-column: 1 / -1; }
+}
+@media (min-width: 941px) {
+  .terminal-shell[data-platform="web"] .home-desk .desktop-explore-tabs { grid-row: 2; }
+  .terminal-shell[data-platform="web"] .home-hub.home-desk .home-pulse-section { grid-row: 3; }
+  .terminal-shell[data-platform="web"] .home-hub.home-desk .home-breadth-section { grid-row: 3; }
+  .terminal-shell[data-platform="web"] .home-breadth-section .home-heat { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+  .terminal-shell[data-platform="web"] .home-hub.home-desk .home-breadth-section .home-heat button { min-height: 50px; padding: 6px; }
+  .terminal-shell[data-platform="web"] .home-hub.home-desk :is(.home-market-data > .home-derivatives, .india-flows-slot, .home-deal-slot) { grid-row: 3; }
+  .terminal-shell[data-platform="web"] .home-hub.home-desk[data-market="all"] .home-attention { max-height: none; overflow: visible; }
 }
