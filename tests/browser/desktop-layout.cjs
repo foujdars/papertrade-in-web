@@ -90,17 +90,19 @@ const surfaces = {
         });
         assert.ok(fits, `${name} stays below navigation and inside ${size.width} × ${size.height}`);
         if (name === 'Home') {
+          assert.ok(await page.getByRole('region', {name: 'Trading activity'}).isVisible());
+          await page.getByRole('button', {name: 'Indian markets', exact:true}).click();
           await page.getByRole('tab', { name: 'Explore', exact: true }).click();
           await page.locator('.desktop-stock-row').first().waitFor();
           await page.getByRole('tab', { name: 'Losers', exact: true }).click();
           assert.ok(await page.locator('.desktop-stock-row .negative').count(), 'Mover tabs change the displayed list');
           await page.getByRole('tab', { name: 'Gainers', exact: true }).click();
           assert.equal(await page.locator('.home-sector-heat').isVisible(), false, 'Explore avoids unrelated panels');
-          assert.ok(await page.getByRole('region', { name: 'Indian market pulse' }).isVisible(), 'Explore shows Market Pulse');
+          assert.equal(await page.getByRole('region', { name: 'Indian market pulse' }).count(), 0);
           assert.ok(await page.getByRole('button', { name: /^Open equity market/ }).isVisible(), 'Explore shows Equity Watch');
           await page.getByRole('tab', { name: 'Breadth & sectors', exact: true }).click();
           assert.ok(await page.locator('.home-sector-heat').isVisible(), 'Breadth tab exposes sectors');
-          assert.equal(await page.getByRole('region', { name: 'Indian market pulse' }).count(), 0, 'Breadth does not duplicate Market Pulse');
+          assert.ok(await page.getByRole('region', { name: 'Indian market pulse' }).isVisible());
           assert.equal(await page.locator('#equity-watch').count(), 0, 'Breadth has no Equity Watch card');
           await page.getByRole('button', { name: /^Bank down/ }).click();
           const sectorWatch = page.getByRole('dialog', { name: 'Equity market watch' });
@@ -182,6 +184,7 @@ const surfaces = {
     assert.ok(Math.abs(afterTop - anchor.top) < 8, 'Refreshing with new stories preserves desktop reading position');
 
     await open('Home');
+    await page.getByRole('button', {name:'Indian markets',exact:true}).click();
     await page.locator('.desktop-stock-row').first().click();
     await page.locator('.workspace.section-trade').waitFor();
     assert.match(await page.locator('.desktop-symbol-trigger').innerText(), /RELIANCE/, 'Stock table opens its existing chart');

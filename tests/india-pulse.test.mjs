@@ -113,7 +113,7 @@ test("the pulse route reads Moneycontrol breadth, VIX and FII/DII", async () => 
   assert.match(route, /fii_dii_activity\/homebody\.php/);
   assert.match(route, /recordNseAdTape/);
   assert.doesNotMatch(route, /heat-map-advance-decline-ratio-nse-bse/);
-  assert.match(home, /<IndiaPulse showBreadth={desktopTab === 'overview'} showGauges={!cards.market}\/>/);
+  assert.match(home, /desktopTab === 'breadth' && <div className="home-breadth-section">\s*<IndiaPulse showGauges={false}\/>\s*<SectorHeat/);
   assert.match(home, /<HomeDerivatives onOpenStock={onOpenStock} onOpenInstrument={onOpenInstrument}\/>/);
   assert.match(pulse, /NSE stock counts on/);
   assert.doesNotMatch(pulse, /Major indices/);

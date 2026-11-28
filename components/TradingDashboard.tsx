@@ -3124,7 +3124,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "fundamentals" ? "nav-active" : ""} aria-label="Fundamental Analysis" title="Fundamental Analysis" onClick={() => openNavigationSection("fundamentals")}><ChartNoAxesCombined className="desktop-nav-icon" size={16} aria-hidden="true"/>Analysis</button>
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "pnl" ? "nav-active" : ""} onClick={() => openNavigationSection("pnl")}><Activity className="desktop-nav-icon" size={16} aria-hidden="true"/>P&amp;L</button>
         </nav>
-        <span className="desktop-workspace-title">{desktopBrowser && positionsOpen ? "Open positions" : activeNavigationSection === "home" ? "Market overview" : activeNavigationSection === "trade" || activeNavigationSection === "fno" ? "Chart workspace" : activeNavigationSection === "fundamentals" ? "Stock analysis" : activeNavigationSection === "pnl" ? "Performance & trade history" : activeNavigationSection === "ipo" ? "IPO discovery" : activeNavigationSection.charAt(0).toUpperCase() + activeNavigationSection.slice(1)}</span>
+        <span className="desktop-workspace-title">{desktopBrowser && positionsOpen ? "Open positions" : activeNavigationSection === "home" ? "Home" : activeNavigationSection === "trade" || activeNavigationSection === "fno" ? "Chart workspace" : activeNavigationSection === "fundamentals" ? "Stock analysis" : activeNavigationSection === "pnl" ? "Performance & trade history" : activeNavigationSection === "ipo" ? "IPO discovery" : activeNavigationSection.charAt(0).toUpperCase() + activeNavigationSection.slice(1)}</span>
         <div className="top-actions">
           <div className={`market-status ${feedStatus.mode}`} title={feedStatus.mode === "live" ? "Live Upstox data" : "Live data unavailable"} aria-label={feedStatus.mode === "live" ? "Live market data connected" : "Live market data unavailable"}>
             <span /> <span className="market-status-text">{feedStatus.mode === "live" ? "Live data" : "Data offline"}</span>
@@ -3458,6 +3458,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           const hasChange=available&&quote.changeAvailable!==false&&Number.isFinite(quote.previousClose)&&quote.previousClose>0;
           return { symbol: item.symbol, label: item.label, price: available?quote.lastPrice:null, points: hasChange&&Number.isFinite(quote.netChange)?quote.netChange:null, changePercent: hasChange&&Number.isFinite(quote.changePercent)?quote.changePercent:null, live: isFresh && marketStatus.isOpen && feedStatus.mode === "live", asOf };
         })}
+        activity={{ indiaReady: paperDataReady, positions: openPositions, priceTasks, closed: closedTrades, global: globalTrading.account, globalClosed: globalPnlTrades }}
         balance={balance}
         indiaFundsInUse={openPositions.reduce((sum, position) => sum + paperOrderCapitalValue(tradingUniverse.find(item => item.symbol === position.symbol)?.assetType, position.product, position.quantity, position.averagePrice), 0)}
         globalClosedCount={globalPnlTrades.length}
@@ -3490,11 +3491,12 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           setSelectedPnlDateKey(null);
           setPnlHistoryFilter("all");
           openNavigationSection("pnl");
+          setPnlScope({...DEFAULT_PNL_SCOPE, asset: "india"});
           setPnlHistoryOnly(true);
           setPnlTradeMenuId(null);
           setTradeSelection(null);
         }}
-        onOpenPnl={() => openNavigationSection("pnl")}
+        onOpenPnl={asset => { openNavigationSection("pnl"); setPnlScope({ ...DEFAULT_PNL_SCOPE, asset }); }}
         onOpenFutures={market => setFuturesScope({market})}
         onOpenInstrument={instrument => { openNavigationSection("trade"); chooseTradeInstrument(instrument); }}
         onOpenStock={(symbol) => {

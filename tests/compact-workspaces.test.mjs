@@ -295,6 +295,12 @@ async function componentHarness(path, name, initialStates = []) {
     "@/lib/search-shelf": searchShelf,
     "@/lib/equity-watch": { volumeLabel: () => "" },
     "./MarketDirectory": { MarketDirectory: () => null },
+    "./HomeActivity": { HomeActivity: () => null },
+    "./HomeDerivatives": { HomeDerivatives: () => null },
+    "./DesktopMarketVisuals": { DesktopPriceLine: () => null, DesktopPercentGauge: () => null },
+    "./useDesktopBrowser": { useDesktopBrowser: () => false },
+    "@/lib/visible-polling": { startVisiblePolling: () => () => {} },
+    "@/lib/commodity-discovery": await import("../lib/commodity-discovery.ts"),
     "./IndiaPulse": { IndiaPulse: () => null, IndiaFlows: () => null },
     "./MarketMovers": { MarketMovers: () => null },
     "./EquityWatch": { EquityWatch: () => null },
@@ -335,11 +341,14 @@ test("each Home market-pulse card opens its own index, not the last chart", asyn
   const harness = await componentHarness("components/HomeWorkspace.tsx", "HomeWorkspace");
   const selected = [];
   const symbols = ["NIFTY", "BANKNIFTY", "SENSEX"];
-  const view = harness.render({
+  const props = {
     indices: symbols.map((symbol) => ({ symbol, label: symbol, price: null, points: null, changePercent: null, live: false })),
     stockOptions: [], cards: { market: true, portfolio: false },
     onOpenStock: (symbol) => selected.push(symbol),
-  });
+  };
+  const landing = harness.render(props);
+  elements(landing).find(node => node.type === "button" && viewText(node).trim() === "Indian markets").props.onClick();
+  const view = harness.render(props);
   const cards = elements(view).filter((node) => node.props?.className === "home-index-card");
   assert.equal(cards.length, 3);
   cards.forEach((card) => card.props.onClick());
@@ -356,9 +365,10 @@ test("Home separates Indian and global wallets, search, and add-cash target", as
     onAddCash() {}, onOpenStock() {},
   };
   let view = harness.render(props);
-  assert.equal(elements(view).filter(node => node.props?.className === 'home-index-card').length, 1);
-  const choices = elements(view).find(node => node.props?.className === 'home-market-chooser');
-  choices.props.children[1].props.onClick();
+  assert.equal(elements(view).filter(node => node.props?.className === 'home-index-card').length, 0);
+  const choices = elements(view).find(node => node.props?.className === 'home-desk-markets');
+  assert.equal(choices.props.children[0].props['aria-pressed'], true);
+  choices.props.children[2].props.onClick();
   view = harness.render(props);
   assert.equal(elements(view).filter(node => node.props?.className === 'home-index-card').length, 0);
   assert.ok(elements(view).some(node => node.props?.className?.includes('home-global-account')));
@@ -586,10 +596,10 @@ test("portfolio exposes complete history filters and a separate open-position ex
   assert.match(home, /Closed trades/);
   assert.match(home, /onOpenTradeHistory/);
   assert.match(dashboard, /setPnlHistoryOnly\(true\)/);
-  const shortcut = dashboard.slice(dashboard.indexOf("onOpenTradeHistory={() =>"), dashboard.indexOf("onOpenPnl={() =>"));
+  const shortcut = dashboard.slice(dashboard.indexOf("onOpenTradeHistory={() =>"), dashboard.indexOf("onOpenPnl={asset =>"));
   assert.match(shortcut, /setPnlTradeMenuId\(null\)/);
   assert.doesNotMatch(shortcut, /closedTrades\[0\]/);
-  assert.match(home, /className="home-today-pnl" onClick={onOpenPnl}/);
+  assert.match(home, /className="home-today-pnl" onClick={onOpenPositions}/);
   assert.match(dashboard, /pnlHistoryOnly \? "history-only"/);
   assert.match(dashboard, /pnlHistoryFilter === "profit"/);
   assert.match(dashboard, /pnlHistoryFilter === "loss"/);

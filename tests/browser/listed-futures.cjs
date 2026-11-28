@@ -60,7 +60,7 @@ async function mockMarket(page) {
         await page.goto(origin,{waitUntil:"domcontentloaded"});
         const home = page.getByRole("region",{name:"PaperTrade home"});
         await home.waitFor();
-        if (group === "Global") await home.getByRole("button",{name:"Global markets"}).click();
+        await home.getByRole("button",{name:group === "Global" ? "Global markets" : "Indian markets",exact:true}).click();
         await home.getByRole("button",{name:"Trade futures",exact:true}).click();
         const picker = page.getByRole("dialog",{name:"Trade futures",exact:true});
         if (group !== "Global") await picker.getByRole("button",{name:group,exact:true}).click();
