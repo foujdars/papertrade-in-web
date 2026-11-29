@@ -41,6 +41,7 @@ import { usableHomeQuote, quoteChangeText, type HomeQuote } from "@/lib/home-quo
 import { formatInr } from "@/lib/market";
 import { FALLBACK_POPULAR, matchShelfInstrument, searchShelfRows, type PopularLists, type SearchShelfId } from "@/lib/search-shelf";
 import { volumeLabel } from "@/lib/equity-watch";
+import { useScreenField, useWorkspaceNavigation } from "./WorkspaceNavigation";
 import { useTransientBack } from "./useTransientBack";
 import type { BoardQuote, SearchBoard } from "@/lib/search-board";
 
@@ -148,27 +149,29 @@ export function HomeWorkspace({
   onOpenPnl: (market: "all" | "india") => void;
   onOpenStock: (symbol: string) => void;
 }) {
-  const [search, setSearch] = useState("");
+  const navigation = useWorkspaceNavigation();
+  const [activeMarket, setActiveMarket] = useScreenField<HomePreferences["market"]>("home.market", "all");
+  const [search, setSearch] = useScreenField("home.search", "");
   const desktop = useDesktopBrowser();
-  const [selectedTab, setDesktopTab] = useState('overview');
+  const [selectedTab, setDesktopTab] = useScreenField("home.tab", "overview");
   const desktopTab = selectedTab === 'derivatives' && !cards.market ? 'overview' : selectedTab;
   const desktopScroll = useRef<HTMLDivElement>(null);
   const desktopTabs = [{ id: 'overview', label: 'Explore' }, { id: 'breadth', label: 'Breadth & sectors' }, ...(cards.market ? [{ id: 'derivatives', label: 'F&O insights' }] : []), { id: 'flows', label: 'Flows & deals' }];
-  const chooseDesktopTab = (tab: string) => { setDesktopTab(tab); setSectorTick(0); desktopScroll.current?.scrollTo({ top: 0 }); };
+  const chooseDesktopTab = (tab: string) => { if (tab === desktopTab) return; navigation?.remember(); setDesktopTab(tab); setSectorTick(0); desktopScroll.current?.scrollTo({ top: 0 }); };
   const [metalSpot, setMetalSpot] = useState<MetalSpotSymbol>();
-  const [preview, setPreview] = useState<HomeStockOption | null>(null);
+  const [preview, setPreview] = useScreenField<HomeStockOption | null>("home.preview", null);
   const [quotes, setQuotes] = useState<Record<string, HomeQuote | null>>({});
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
   const [preferences, setPreferences] = useState<HomePreferences>(() => normalizeHomePreferences(null));
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [preferenceMessage, setPreferenceMessage] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
+  const [searchFocused, setSearchFocused] = useScreenField("home.searchOpen", false);
   const [showHidden, setShowHidden] = useState(false);
   const [sectorWatch, setSectorWatch] = useState<string | null>(null);
   const [sectorTick, setSectorTick] = useState(0);
   const [now, setNow] = useState(() => Date.now());
-  const [shelf, setShelf] = useState<SearchShelfId>("all");
+  const [shelf, setShelf] = useScreenField<SearchShelfId>("home.shelf", "all");
   const [popular, setPopular] = useState<PopularLists>(FALLBACK_POPULAR);
   const [boards, setBoards] = useState<{ in: SearchBoard; crypto: SearchBoard } | null>(null);
   const [previewFailed,setPreviewFailed]=useState(false);
@@ -234,10 +237,13 @@ export function HomeWorkspace({
   };
   // Mask during initial storage read, preventing a flash of balances on reopen.
   const privateBalances = !preferencesReady || preferences.privateBalances;
-  const activeMarket = preferences.market;
   const chooseMarket = (market: HomePreferences['market']) => {
-    chooseDesktopTab('overview');
-    updatePreferences({ ...preferences, market });
+    if (market === activeMarket) return;
+    navigation?.remember();
+    setActiveMarket(market);
+    setDesktopTab("overview");
+    setSectorTick(0);
+    desktopScroll.current?.scrollTo({ top: 0 });
     setSearch('');
     setSearchFocused(false);
   };
@@ -247,9 +253,8 @@ export function HomeWorkspace({
   const hiddenAttention = attention.filter(item => isHomeReminderHidden(preferences, item, now));
   const chooseSearch = (stock: HomeStockOption, chart = false) => {
     updatePreferences(rememberHomeSearch(preferences, stock.symbol));
-    setSearch(''); setSearchFocused(false);
     if (isMetalSpotSymbol(stock.symbol) && stock.instrumentKey === `TVC|${stock.symbol}`) setMetalSpot(stock.symbol);
-    else if (chart || isGlobalInstrumentKey(stock.instrumentKey)) onOpenStock(stock.symbol); else setPreview(stock);
+    else if (chart || isGlobalInstrumentKey(stock.instrumentKey)) onOpenStock(stock.symbol); else { navigation?.remember(); setSearchFocused(false); setPreview(stock); }
   };
   const deferReminder = (item: HomeAttention, reviewed: boolean) => {
     updatePreferences(deferHomeReminder(preferences, item, reviewed, Date.now()));
@@ -260,21 +265,20 @@ export function HomeWorkspace({
     updatePreferences({ ...preferences, reminders });
   };
   const shelfRows = useMemo(() => searchShelfRows({ shelf, instruments: [...stockOptions, ...metalSpotSearchOptions], recent: recentSymbols, popular, query: search }), [popular, recentSymbols, search, shelf, stockOptions]);
-  const closeSearch = () => { setSearchFocused(false); setSearch(""); };
-  useTransientBack(activeMarket !== "all", () => chooseMarket("all"));
-  useTransientBack(searchFocused, closeSearch);
-  useTransientBack(preview !== null, () => setPreview(null));
-  useEffect(() => {
-    const onBack = (event: Event) => {
-      if (preferences.market === "all") return;
-      event.preventDefault();
-      updatePreferences({ ...preferences, market: "all" });
-      setSearch("");
-      setSearchFocused(false);
-    };
-    window.addEventListener("papertrade:home-back", onBack);
-    return () => window.removeEventListener("papertrade:home-back", onBack);
-  }, [preferences]);
+  const openSearch = () => {
+    if (searchFocused) return;
+    navigation?.remember();
+    setShelf(activeMarket === "india" ? "in" : activeMarket === "global" ? "crypto" : "all");
+    setSearchFocused(true);
+  };
+  const closeSearch = () => {
+    if (navigation?.back()) return;
+    setSearchFocused(false); setSearch("");
+  };
+  const closePreview = () => { if (!navigation?.back()) setPreview(null); };
+  useTransientBack(!navigation && activeMarket !== "all", () => chooseMarket("all"));
+  useTransientBack(!navigation && searchFocused, closeSearch);
+  useTransientBack(!navigation && preview !== null, closePreview);
   const inrPrice = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
   const boardKey = shelf === "crypto" || (shelf === "all" && activeMarket === "global") ? "crypto" : "in";
   const boardShelf: SearchShelfId = boardKey === "in" ? "in" : boardKey;
@@ -284,7 +288,7 @@ export function HomeWorkspace({
     const digits = value >= 1 ? 2 : 4;
     return value.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   };
-  const searchLine = (line: { key: string; symbol: string; name: string; price: number; change: number|null; volume: number; stock: HomeStockOption | null }) => <button key={line.key} type="button" className="home-pair-row" aria-label={`Open ${line.symbol} chart`} onClick={() => { if (line.stock) chooseSearch(line.stock, true); else { setSearch(""); setSearchFocused(false); onOpenStock(line.symbol); } }}>
+  const searchLine = (line: { key: string; symbol: string; name: string; price: number; change: number|null; volume: number; stock: HomeStockOption | null }) => <button key={line.key} type="button" className="home-pair-row" aria-label={`Open ${line.symbol} chart`} onClick={() => { if (line.stock) chooseSearch(line.stock, true); else onOpenStock(line.symbol); }}>
     {line.stock?.assetType === "INDEX" ? <TrendingUp size={28} aria-hidden="true" /> : <StockLogo symbol={line.stock?.symbol ?? line.symbol} instrumentKey={line.stock?.instrumentKey} categories={line.stock?.categories} size={28} />}
     <span className="home-pair-name"><b>{line.symbol}</b><small>{line.name}</small><small className="home-pair-vol">{line.volume > 0 ? `Vol ${volumeLabel(line.volume)}` : "—"}</small></span>
     <span className="home-pair-quote"><strong>{listMoney(line.price)}</strong><em className={line.price > 0 && line.change!=null ? (line.change < 0 ? "down" : "up") : ""}>{line.price>0?quoteChangeText(line.change):"—"}</em></span>
@@ -375,9 +379,9 @@ export function HomeWorkspace({
             </button>
           </div>
           <div className="home-desk-search">
-            <div className="home-global-search" onBlur={event => { const next = event.relatedTarget as Node | null; if (next && (event.currentTarget.contains(next) || sheetRef.current?.contains(next))) return; if (sheetRef.current) return; setSearchFocused(false); setSearch(""); }} onKeyDown={event => { if (event.key === "Escape") closeSearch(); }}>
+            <div className="home-global-search" onKeyDown={event => { if (event.key === "Escape") closeSearch(); }}>
               <Search size={18} />
-              <input value={search} onFocus={() => { setSearchFocused(true); setShelf(activeMarket === "india" ? "in" : activeMarket === "global" ? "crypto" : "all"); }} onChange={(event) => { setSearchFocused(true); setSearch(event.target.value); }} placeholder={activeMarket === 'all' ? 'Search across markets…' : activeMarket === 'global' ? 'Search crypto…' : 'Search stocks, indices or MCX…'} aria-label={activeMarket === 'all' ? 'Search across markets' : activeMarket === 'global' ? 'Search crypto' : 'Search Indian markets'} autoComplete="off" />
+              <input value={search} onFocus={openSearch} onChange={(event) => { openSearch(); setSearch(event.target.value); }} placeholder={activeMarket === 'all' ? 'Search across markets…' : activeMarket === 'global' ? 'Search crypto…' : 'Search stocks, indices or MCX…'} aria-label={activeMarket === 'all' ? 'Search across markets' : activeMarket === 'global' ? 'Search crypto' : 'Search Indian markets'} autoComplete="off" />
               {search && !searchFocused && <button onClick={() => setSearch("")} aria-label="Clear search"><X size={15} /></button>}
               <button type="button" className="home-search-watchlists" onClick={onOpenWatchlist} aria-label="Open your watchlists"><Layers3 size={19} aria-hidden="true" /></button>
               {searchFocused && typeof document !== "undefined" && createPortal(
@@ -511,9 +515,9 @@ export function HomeWorkspace({
       </div>
 
       {metalSpot && <MetalSpotDialog key={metalSpot} symbol={metalSpot} onClose={() => setMetalSpot(undefined)}/>}
-      {preview && <div className="home-stock-preview-backdrop" role="presentation" onClick={() => setPreview(null)}>
+      {preview && <div className="home-stock-preview-backdrop" role="presentation" onClick={closePreview}>
         <section className="home-stock-preview" role="dialog" aria-modal="true" aria-label={`${preview.symbol} stock preview`} onClick={(event) => event.stopPropagation()}>
-          <header><StockLogo symbol={preview.symbol} /><div><b>{preview.symbol}</b><small>{preview.name} · NSE</small></div><button onClick={() => setPreview(null)} aria-label="Close preview"><X size={18} /></button></header>
+          <header><StockLogo symbol={preview.symbol} /><div><b>{preview.symbol}</b><small>{preview.name} · NSE</small></div><button onClick={closePreview} aria-label="Close preview"><X size={18} /></button></header>
           <div className="home-stock-preview-price"><span><small>LAST AVAILABLE</small><strong>{previewQuote ? formatInr(previewQuote.lastPrice) : loading ? <CandleLoader compact label="Loading quote" /> : "Quote unavailable"}</strong></span><b className={(previewQuote?.changePercent ?? 0) < 0 ? "negative" : "positive"}>{quoteChangeText(previewQuote?.changePercent)}</b></div>
           {!loading && (!previewQuote||previewFailed) && <button onClick={() => setRetry((n) => n + 1)}>Retry quote</button>}
           <div className="home-stock-preview-tags">{preview.categories.length ? preview.categories.map((category) => <span key={category}>{category}</span>) : <span>ALL NSE</span>}</div>

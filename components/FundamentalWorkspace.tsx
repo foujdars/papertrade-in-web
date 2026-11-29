@@ -8,6 +8,7 @@ import { rateFundamentalCompany, resolveFundamentalInstrument } from "@/lib/fund
 import { loadLatestLocalRun, saveLocalRun, updateLocalDecision } from "@/lib/fundamental-store";
 import { getSupabaseBrowserClient } from "@/lib/supabase-client";
 import { StockLogo } from "./StockLogo";
+import { useScreenField, useWorkspaceNavigation, useWorkspacePanel } from "./WorkspaceNavigation";
 import { AppDialog } from "./AppDialog";
 import { ModernSelect } from "./ModernSelect";
 import { FundamentalPeers } from "./FundamentalPeers";
@@ -39,8 +40,9 @@ type ImportOptions = {
 };
 
 export function FundamentalWorkspace({ ownerId, instruments, balance, onSimulate, onOpenChart }: Props) {
-  const [view, setView] = useState<View>("screen");
-  const [reviewOpen, setReviewOpen] = useState(false);
+  const navigation = useWorkspaceNavigation();
+  const [view, setView] = useScreenField<View>("analysis.view", "screen");
+  const { open: reviewOpen, setOpen: setReviewOpen, leavePanel: leaveReview } = useWorkspacePanel("analysis.review");
   const stockTrigger = useRef<HTMLButtonElement>(null);
   const drawerId = useId();
   const [run, setRun] = useState<ScreeningRunPayload | null>(null);
@@ -48,14 +50,14 @@ export function FundamentalWorkspace({ ownerId, instruments, balance, onSimulate
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [selectedId, setSelectedId] = useState("");
-  const [peerAnchor, setPeerAnchor] = useState("");
-  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useScreenField("analysis.selectedId", "");
+  const [peerAnchor, setPeerAnchor] = useScreenField("analysis.peerAnchor", "");
+  const [search, setSearch] = useScreenField("analysis.search", "");
   const term = useDeferredValue(search.trim().toLowerCase());
-  const [status, setStatus] = useState("all");
-  const [listSort, setListSort] = useState<"name" | "rating">("name");
-  const [industry, setIndustry] = useState("all");
-  const [page, setPage] = useState(0);
+  const [status, setStatus] = useScreenField("analysis.status", "all");
+  const [listSort, setListSort] = useScreenField<"name" | "rating">("analysis.listSort", "name");
+  const [industry, setIndustry] = useScreenField("analysis.industry", "all");
+  const [page, setPage] = useScreenField("analysis.page", 0);
   const [dataAsOf, setDataAsOf] = useState("");
   const worker = useRef<Worker | null>(null);
   const importing = useRef(false);
@@ -117,7 +119,8 @@ export function FundamentalWorkspace({ ownerId, instruments, balance, onSimulate
       try { next = await saveLocalRun(ownerId, dated, file); setNotice("Research saved on this browser for this account."); }
       catch { setNotice("Analysis is ready, but browser storage could not save it. Reviews may be lost when you leave this tab."); }
       if (options.automatic) setNotice("Latest fundamental data loaded automatically from the server.");
-      setRun(next); setDataAsOf(next.dataAsOf ?? ""); setSelectedId(next.results[0].id); setReviewOpen(false); setView("screen"); setSearch(""); setStatus("all"); setIndustry("all"); setPage(0);
+      setRun(next); setDataAsOf(next.dataAsOf ?? ""); setSelectedId(current => next.results.some(row => row.id === current) ? current : next.results[0].id);
+      if (!options.automatic) { leaveReview(); setView("screen"); setSearch(""); setStatus("all"); setIndustry("all"); setPage(0); }
     } catch (caught) { setError(caught instanceof Error ? caught.message : "Could not import this CSV."); }
     finally { setBusy(false); importing.current = false; }
   }
@@ -129,7 +132,7 @@ export function FundamentalWorkspace({ ownerId, instruments, balance, onSimulate
       try {
         saved = await loadLatestLocalRun(ownerId);
         if (active) {
-          setRun(saved); setSelectedId(saved?.results[0]?.id ?? ""); setDataAsOf(saved?.dataAsOf ?? "");
+          setRun(saved); setSelectedId(current => saved?.results.some(row => row.id === current) ? current : saved?.results[0]?.id ?? ""); setDataAsOf(saved?.dataAsOf ?? "");
         }
       } catch {
         if (active) setNotice("Saved research could not be loaded. The latest server CSV will be tried automatically.");
@@ -174,16 +177,16 @@ export function FundamentalWorkspace({ ownerId, instruments, balance, onSimulate
 
   const openChart = (result: ScreeningResult) => {
     const instrument = resolveFundamentalInstrument(result, instruments);
-    if (instrument) { setReviewOpen(false); onOpenChart(instrument); }
+    if (instrument) { leaveReview(); onOpenChart(instrument); }
   };
 
   const inspect = (id: string) => { setSelectedId(id); setReviewOpen(true); };
-  const compare = (id: string) => { setPeerAnchor(id); setView("peers"); };
+  const compare = (id: string) => { navigation?.remember(); setPeerAnchor(id); setView("peers"); };
 
   return <div className="modal-backdrop navigation-page-backdrop fa-backdrop">
     <section className="modal navigation-page fundamental-workspace" aria-label="Fundamental Analysis of Indian stocks" aria-busy={busy}>
       <div className="fa-toolbar">
-        <nav className="fa-tabs" aria-label="Fundamental analysis sections">{VIEWS.map(tab => <button key={tab.id} aria-pressed={view === tab.id} onClick={() => { setView(tab.id); setPage(0); setReviewOpen(false); }}>{tab.label}</button>)}</nav>
+        <nav className="fa-tabs" aria-label="Fundamental analysis sections">{VIEWS.map(tab => <button key={tab.id} aria-pressed={view === tab.id} onClick={() => { if (tab.id !== view) navigation?.remember(); setView(tab.id); setPage(0); leaveReview(); }}>{tab.label}</button>)}</nav>
       </div>
       {error && <p className="fa-message fa-error" role="alert">{error}</p>}
       {notice && view === "screen" && <p className="fa-message" role="status">{notice}</p>}
@@ -197,7 +200,7 @@ export function FundamentalWorkspace({ ownerId, instruments, balance, onSimulate
           {run.missingColumns.length > 0 && <details className="fa-missing"><summary>{run.missingColumns.length} screening columns missing · missing values fail their gates</summary><p>{run.missingColumns.join(" · ")}</p></details>}
           <div hidden={view !== "peers"}><FundamentalPeers key={`${run.importedAt}:${peerAnchor}`} run={run} instruments={instruments} anchorId={peerAnchor || selectedId} onInspect={inspect} onOpenChart={openChart} /></div>
           <div hidden={view !== "rank"}><TopStocks key={run.importedAt} run={run} instruments={instruments} balance={balance} onInspect={inspect} onCompare={compare} onOpenChart={onOpenChart} onSimulate={onSimulate} /></div>
-          {reviewOpen && selected && <AppDialog className="fa-review-dialog" labelledBy={`${drawerId}-review`} returnFocus={stockTrigger} onClose={() => setReviewOpen(false)}><header className="fa-review-dialog-head"><h2 id={`${drawerId}-review`}>{selected.nseCode || selected.bseCode || selected.name} analysis</h2><button aria-label="Close company analysis" onClick={() => setReviewOpen(false)}><X size={20} /></button></header><CompanyReview key={`${run.id ?? run.importedAt}:${selected.id}`} result={selected} instruments={instruments} onOpenChart={openChart} onSave={saveReview} />{notice && <p role="status">{notice}</p>}</AppDialog>}
+          {reviewOpen && selected && <AppDialog screen={!!navigation} className="fa-review-dialog" labelledBy={`${drawerId}-review`} returnFocus={stockTrigger} onClose={() => setReviewOpen(false)}><header className="fa-review-dialog-head"><h2 id={`${drawerId}-review`}>{selected.nseCode || selected.bseCode || selected.name} analysis</h2><button aria-label="Close company analysis" onClick={() => setReviewOpen(false)}><X size={20} /></button></header><CompanyReview key={`${run.id ?? run.importedAt}:${selected.id}`} result={selected} instruments={instruments} onOpenChart={openChart} onSave={saveReview} />{notice && <p role="status">{notice}</p>}</AppDialog>}
 
         </>}
         {run && view === "screen" && <section id={drawerId} className="fa-stock-drawer fa-inline-list" aria-label="Company list"><div className="fa-drawer-content">

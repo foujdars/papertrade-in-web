@@ -1,4 +1,5 @@
 "use client";
+import { useScreenField } from "./WorkspaceNavigation";
 import { ModernSelect } from "./ModernSelect";
 import { CandleLoader } from "./CandleLoader";
 import { StockLogo } from "@/components/StockLogo";
@@ -27,7 +28,7 @@ export function OptionChainSheet({
 }) {
   const desk = useOptionDesk();
   const [expiries, setExpiries] = useState<string[]>([]);
-  const [expiry, setExpiry] = useState(currentOption?.expiry ?? "");
+  const [expiry, setExpiry] = useScreenField("india.chain." + underlying.instrumentKey, currentOption?.expiry ?? "");
   const [rows, setRows] = useState<OptionChainRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -36,11 +37,10 @@ export function OptionChainSheet({
 
   useEffect(() => {
     const controller = new AbortController();
-    const preferredExpiry = currentOption?.expiry ?? "";
     void loadOptionExpiries(underlying, controller.signal)
       .then((items) => {
         setExpiries(items);
-        setExpiry(items.includes(preferredExpiry) ? preferredExpiry : items[0] ?? "");
+        setExpiry(previous => items.includes(previous) ? previous : items[0] ?? "");
         if (!items.length) setLoading(false);
       })
       .catch((reason) => {
@@ -68,7 +68,6 @@ export function OptionChainSheet({
     const row = rows.find(item => item.call?.instrumentKey === id || item.put?.instrumentKey === id);
     const contract = row?.call?.instrumentKey === id ? row.call : row?.put;
     if (!row || !contract) return;
-    onClose();
     onSelect(optionToInstrument(contract, row, underlying), underlyingToInstrument(underlying, row.underlyingSpotPrice));
   }
 
@@ -109,7 +108,6 @@ export function OptionChainSheet({
             onChart={contract => selectContract(contract.id)} onSide={(contract, side) => {
               const premium = side === "BUY" ? contract.ask : contract.bid;
               if (!desk || premium === null) return;
-              onClose();
               desk.openIndianOrder({ market: "india", root: underlying.instrumentKey, rootLabel: underlying.symbol, expiry,
                 legs: [{ contract, side, lots: 1, premium }] });
             }}/>}

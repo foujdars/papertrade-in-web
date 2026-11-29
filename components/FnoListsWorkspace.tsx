@@ -2,6 +2,7 @@
 import { DesktopPriceLine, DesktopWatchlistFacts } from "./DesktopMarketVisuals";
 import { useDesktopBrowser } from "./useDesktopBrowser";
 import { CandleLoader } from "./CandleLoader";
+import { useScreenField, useWorkspaceNavigation } from "./WorkspaceNavigation";
 import { StockLogo } from "@/components/StockLogo";
 
 import { Activity, Cable, Search, Star } from "lucide-react";
@@ -31,12 +32,13 @@ export function FnoListsWorkspace({
   list?: FnoListTab;
 }) {
   const desktop=useDesktopBrowser();
-  const [tab, setTab] = useState<FnoListTab>("indices");
+  const navigation = useWorkspaceNavigation();
+  const [tab, setTab] = useScreenField<FnoListTab>("fno.listTab", "indices");
   const activeTab = list ?? tab;
   const [underlyings, setUnderlyings] = useState<FnoUnderlying[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useScreenField("fno.search." + activeTab, "");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,8 +69,8 @@ export function FnoListsWorkspace({
     <section className="market-discovery-panel fno-lists-panel" aria-label="Indices and F&O lists">
 
       {!list && <nav className="trend-tabs fno-list-tabs" aria-label="F&O market lists">
-        <button className={tab === "indices" ? "active" : ""} onClick={() => { setTab("indices"); setSearch(""); }}>Indices</button>
-        <button className={tab === "fno" ? "active" : ""} onClick={() => { setTab("fno"); setSearch(""); }}>F&amp;O stocks</button>
+        <button className={tab === "indices" ? "active" : ""} onClick={() => { if (tab !== "indices") navigation?.remember(); setTab("indices"); setSearch(""); }}>Indices</button>
+        <button className={tab === "fno" ? "active" : ""} onClick={() => { if (tab !== "fno") navigation?.remember(); setTab("fno"); setSearch(""); }}>F&amp;O stocks</button>
       </nav>}
       <label className="market-search"><Search size={17} /><input aria-label={activeTab === "indices" ? "Search indices" : "Search F&O stocks"} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={activeTab === "indices" ? "Search indices" : "Search F&O stocks"} /></label>
       <div className="market-discovery-list">
