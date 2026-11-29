@@ -3,7 +3,6 @@ import { normalizeGlobalCandles } from "@/lib/global-markets";
 import { bookPrices, positiveQuote, reportedGreeks, type SpreadChain, type SpreadContract } from "@/lib/vertical-spread";
 
 export const dynamic = "force-dynamic";
-export const preferredRegion = "bom1";
 export const maxDuration = 45;
 
 const underlying = "XAGUSDT";
