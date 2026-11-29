@@ -28,7 +28,7 @@ execution and custom headers. This is a third-party scheduler, not a phone timer
    server request; never print service-account keys.
 2. Set a dedicated random server-only `TECHNICAL_CRON_SECRET` (at least 32
    characters) in Vercel production. The dispatcher supports this scoped secret;
-   the existing IPO notification secret remains unchanged.
+   the existing notification secret remains unchanged.
 3. Create one job targeting
    `https://www.papertrade.site/api/technical-alerts/dispatch`, method GET,
    every minute, throughout the day. Store the dedicated secret in the

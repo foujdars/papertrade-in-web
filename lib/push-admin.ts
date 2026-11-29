@@ -11,22 +11,20 @@ export function pushConfigured() { return Boolean(firebaseProjectId() && (proces
 export async function pushServices() {
   // Node-only credentials/SDK are needed only by configured push endpoints,
   // never while rendering the home page or an unconfigured local preview.
-  const [{ cert, getApps, initializeApp }, { getMessaging }, { getFirestore, FieldValue, FieldPath }] = await Promise.all([
+  const [{ cert, getApps, initializeApp }, { getMessaging }, { getFirestore, FieldPath }] = await Promise.all([
     import("firebase-admin/app"), import("firebase-admin/messaging"), import("firebase-admin/firestore"),
   ]);
   const existing = getApps().find(app => app.name === "papertrade-push");
   const app = existing ?? initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "{}")) }, "papertrade-push");
-  return { db: getFirestore(app), messaging: getMessaging(app), FieldValue, FieldPath };
+  return { db: getFirestore(app), messaging: getMessaging(app), FieldPath };
 }
 export async function removeUserPushDevices(userId: string) {
   if (!process.env.FIREBASE_SERVICE_ACCOUNT_JSON) return;
   const { db, messaging } = await pushServices();
   const devices = await db.collection("notificationDevices").where("userId", "==", userId).get();
   for (const device of devices.docs) {
-    for (const topic of ["papertrade-ipo-v3", "papertrade-allotment-v3", "papertrade-sessions-v1"]) {
-      const result = await messaging.unsubscribeFromTopic(device.data().token, topic);
-      if (result.failureCount) throw new Error("Notification removal failed");
-    }
+    const result = await messaging.unsubscribeFromTopic(device.data().token, "papertrade-sessions-v1");
+    if (result.failureCount) throw new Error("Notification removal failed");
     await device.ref.delete();
   }
   const outbox = await db.collection("technicalOutbox").where("userId", "==", userId).get();
@@ -46,7 +44,7 @@ export async function sendPush(notice: PushNotice, target: { token: string } | {
   // consent, branding and event deduplication are checked on the device too.
   return (await pushServices()).messaging.send({ ...target,
     data: { ...notice, expiresAt: String(notice.expiresAt), silent: String(notice.silent) },
-    android: { priority: notice.kind === "allotment" || notice.kind === "trade" ? "high" : "normal", ttl },
-    webpush: { headers: { TTL: String(Math.ceil(ttl / 1000)), Urgency: notice.kind === "allotment" || notice.kind === "trade" ? "high" : "normal" } },
+    android: { priority: notice.kind === "trade" ? "high" : "normal", ttl },
+    webpush: { headers: { TTL: String(Math.ceil(ttl / 1000)), Urgency: notice.kind === "trade" ? "high" : "normal" } },
   });
 }

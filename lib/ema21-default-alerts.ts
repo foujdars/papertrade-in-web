@@ -1,5 +1,4 @@
-import { alertTime } from "./ipo-notification-content.ts";
-import { shadeChoice, type PushNotice } from "./notification-policy.ts";
+import { alertTime, shadeChoice, type PushNotice } from "./notification-policy.ts";
 
 export const EMA21_DEFAULT_MARKETS = [
   { symbol: "BTCUSD", label: "BTC" },

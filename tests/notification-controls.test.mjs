@@ -5,7 +5,6 @@ import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ipoEventTitle, ipoLocalContent, allotmentContext, ipoDate } from '../lib/ipo-notification-content.ts';
 
 const state = { records: new Map(), sent: [] };
 globalThis.__notificationControlsTest = state;
@@ -68,23 +67,11 @@ test('authenticated device registration persists both switches and defaults exis
  assert.equal((await register({})).status,200);
  saved=[...state.records.values()][0];assert.equal(saved.preferences.ema21,true);assert.equal(saved.preferences.ema5,true);
 });
-test('IPO context preserves long company names in bodies and avoids stale GMP or unconfirmed allotment claims',()=>{
- const ipo={name:'A Very Long Company Name That Must Remain Recognisable Limited',maximumPrice:100,biddingEndDate:'2026-09-16',gmpAmount:18,gmpPercent:18,gmpUpdatedAt:new Date(now-60000).toISOString(),details:{dailyEndTime:'17:00:00'}};
- for(const event of ['gmp','gmp-move','closing']){
-  const notice=ipoLocalContent(ipo,event,now);assert.match(notice.title,/^IPO:/);assert.ok(notice.title.length<=42);
-  assert.match(notice.body,/A Very Long Company Name/);assert.match(notice.body,/16 Sept 2026 at 17:00 IST/);assert.match(notice.body,/Unofficial GMP: ₹18 \/ \+18%/);assert.match(notice.body,/updated .*IST/);
- }
- for(const date of ['',new Date(now+60000).toISOString(),new Date(now-37*3600000).toISOString()])assert.doesNotMatch(ipoLocalContent({...ipo,gmpUpdatedAt:date},'closing',now).body,/GMP/);
- assert.equal(ipoDate('2026-02-30'),'date not confirmed');
- const listed=allotmentContext({name:'Example IPO',state:'listed',listingDate:'2026-09-14',registrarName:'KFintech'});
- assert.match(listed,/does not confirm/);assert.match(listed,/KFintech/);
- assert.ok(ipoEventTitle(ipo.name,'allotment published').length<=42);
-});
-test('native rules match independent automatic switches and IPO date/freshness handling',async t=>{
+test('native rules match independent automatic switches',async t=>{
  try { execFileSync('javac',['-version']); } catch { t.skip('JDK compiler unavailable; Android builds validate this on a JDK-equipped runner.'); return; }
  const dir=await mkdtemp(join(tmpdir(),'notification-native-'));
  try{
-  const fixture=`import in.papertrade.app.NotificationContent; public class NotificationContentCheck { public static void main(String[] args) { if(NotificationContent.automaticEmaAllowed("ema21-BTCUSD-5m-1",false,true))throw new AssertionError(); if(!NotificationContent.automaticEmaAllowed("ema5-BTCUSD-5m-1",false,true))throw new AssertionError(); if(NotificationContent.automaticEmaAllowed("ema5-BTCUSD-5m-1",true,false))throw new AssertionError(); if(!NotificationContent.automaticEmaAllowed("custom-ema21-entry",false,false))throw new AssertionError(); String title=NotificationContent.ipoTitle("A Very Long Company Name That Must Remain Recognisable Limited","allotment published"); if(!title.startsWith("IPO:")||!title.endsWith("allotment published")||title.length()>42)throw new AssertionError(title); if(!NotificationContent.date("2026-02-30").equals("date not confirmed"))throw new AssertionError(); if(!NotificationContent.freshGmp("2026-09-14T04:29:30Z",${now}L)||NotificationContent.freshGmp("2026-09-15T00:00:00Z",${now}L)||NotificationContent.freshGmp("",${now}L))throw new AssertionError(); } }`;
+  const fixture=`import in.papertrade.app.NotificationContent; public class NotificationContentCheck { public static void main(String[] args) { if(NotificationContent.automaticEmaAllowed("ema21-BTCUSD-5m-1",false,true))throw new AssertionError(); if(!NotificationContent.automaticEmaAllowed("ema5-BTCUSD-5m-1",false,true))throw new AssertionError(); if(NotificationContent.automaticEmaAllowed("ema5-BTCUSD-5m-1",true,false))throw new AssertionError(); if(!NotificationContent.automaticEmaAllowed("custom-ema21-entry",false,false))throw new AssertionError(); } }`;
   await writeFile(join(dir,'NotificationContentCheck.java'),fixture);
   execFileSync('javac',['-d',dir,'android/app/src/main/java/in/papertrade/app/NotificationContent.java',join(dir,'NotificationContentCheck.java')]);
   execFileSync('java',['-cp',dir,'NotificationContentCheck']);

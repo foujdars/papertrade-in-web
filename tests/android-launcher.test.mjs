@@ -76,7 +76,7 @@ test("PWA icon assets and cache versions are current", async () => {
 });
 
 test("native notifications keep only the left status icon", async () => {
-  for (const name of ["IpoGmpAlertWorker", "IpoOpeningAlertWorker", "PriceAlertMonitorService", "NotificationDelivery"]) {
+  for (const name of ["PriceAlertMonitorService", "NotificationDelivery"]) {
     const notificationSource = await source(`android/app/src/main/java/in/papertrade/app/${name}.java`);
     assert.doesNotMatch(notificationSource, /setLargeIcon/);
     assert.match(notificationSource, /setSmallIcon\(R.drawable.ic_stat_papertrade_current\)/);
@@ -88,13 +88,6 @@ test("native notifications keep only the left status icon", async () => {
   assert.match(delivery, /setOnlyAlertOnce\(true\).setSilent\(true\)/);
   assert.match(await source("android/app/src/main/java/in/papertrade/app/BrandUpdateReceiver.java"), /ACTION_MY_PACKAGE_REPLACED/);
   assert.match(await source("android/app/src/main/java/in/papertrade/app/TradeAlertPlugin.java"), /NotificationDelivery.show/);
-  const ipoWorker = await source("android/app/src/main/java/in/papertrade/app/IpoGmpAlertWorker.java");
-  assert.match(ipoWorker, /last_closing_alert_date_/);
-  assert.match(ipoWorker, /bidding closes today/);
-  assert.doesNotMatch(ipoWorker, /!payload\.optBoolean\("gmpFeedConfigured"/);
-  const openingWorker = await source("android/app/src/main/java/in/papertrade/app/IpoOpeningAlertWorker.java");
-  assert.match(openingWorker, /withHour\(10\)\.withMinute\(20\)/);
-  assert.match(openingWorker, /opened today/);
   const protectionMonitor = await source("android/app/src/main/java/in/papertrade/app/PriceAlertMonitorService.java");
   assert.match(protectionMonitor, /scheduleWithFixedDelay\(this::monitorSafely, 0, 20, TimeUnit\.SECONDS\)/);
   assert.match(protectionMonitor, /TRIGGERED_ALERTS_KEY/);

@@ -216,122 +216,14 @@
 .terminal-shell[data-theme] :is(.positions-empty, .holdings-empty, .notification-empty) { color: var(--muted); }
 .terminal-shell[data-theme] :is(.positions-empty b, .holdings-empty b, .modal-head h2) { color: var(--ink); }
 
-/* IPO: reference-inspired cards, without fictitious GMP or decorative controls. */
-.terminal-shell[data-theme] .ipo-workspace .ipo-board-tabs button {
-  gap: 9px;
-  color: var(--muted);
-  border: 1px solid var(--studio-border);
-  background: var(--studio-panel);
-  box-shadow: none;
-}
-.terminal-shell[data-theme] .ipo-workspace .ipo-board-tabs button.active {
-  color: #fff;
-  background: var(--studio-accent);
-  border-color: #9d6ee1;
-  box-shadow: inset 0 1px 0 #ffffff30;
-}
-.terminal-shell[data-theme] .ipo-workspace .ipo-filter-tabs button {
-  color: var(--muted);
-  background: var(--studio-panel);
-  border-color: var(--studio-border);
-}
-.terminal-shell[data-theme] .ipo-workspace .ipo-filter-tabs button.active {
-  color: var(--ink);
-  background: var(--purple-soft);
-  border-color: var(--purple);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--purple) 25%, transparent);
-}
-.terminal-shell[data-theme] .ipo-filter-tabs button small { color: var(--muted); background: var(--studio-raised); }
-.terminal-shell[data-theme] .ipo-filter-tabs button.active small { color: #fff; background: var(--studio-accent); }
-.terminal-shell[data-theme] .ipo-workspace .ipo-alert-toggle {
-  color: var(--purple);
-  background: var(--purple-soft);
-  border-color: color-mix(in srgb, var(--purple) 55%, var(--line));
-  box-shadow: none;
-}
-.terminal-shell[data-theme] .ipo-workspace .ipo-alert-toggle.active { box-shadow: inset 3px 0 var(--purple); }
-.terminal-shell[data-theme] .ipo-workspace .ipo-refresh-button { color: #fff; background: var(--studio-accent); }
-.ipo-updated-caption { display: flex; align-items: center; gap: 5px; }
-.terminal-shell[data-theme] .ipo-card-list {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
-  grid-auto-rows: max-content;
-  align-content: start;
-  gap: 12px;
-  padding-top: 4px;
-}
-.terminal-shell[data-theme] .ipo-workspace .ipo-card,
-.terminal-shell[data-theme] .allotment-card {
-  flex-shrink: 0;
-  height: auto;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--studio-border);
-  border-radius: 16px;
-  background: var(--studio-card);
-  box-shadow: var(--studio-shadow);
-}
-.terminal-shell[data-theme] .ipo-card::before { background: linear-gradient(180deg, #c489ff, #6261db80); width: 3px; }
-.terminal-shell[data-theme] .ipo-card.open::before { background: linear-gradient(180deg, var(--green), #6261db80); }
-.terminal-shell[data-theme] .ipo-card > header { grid-template-columns: 46px minmax(0, 1fr) auto; align-items: start; }
-.terminal-shell[data-theme] .ipo-card > header > div > b { color: var(--ink); font-size: 13px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
-.terminal-shell[data-theme] .ipo-card > header > div > small { margin-top: 4px; color: var(--muted); font-size: 10px; }
-.terminal-shell[data-theme] .ipo-company-mark {
-  width: 46px;
-  height: 46px;
-  color: #fff;
-  background: linear-gradient(145deg, #8237dd, #4d268d);
-  border: 1px solid #b383e94d;
-  border-radius: 12px;
-  box-shadow: inset 0 1px 0 #ffffff24;
-}
-.terminal-shell[data-theme] .ipo-company-mark img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
-.terminal-shell[data-theme] .ipo-status-badge { margin-top: 2px; padding: 5px 7px; border: 1px solid var(--line); font-size: 8px; letter-spacing: .035em; }
-.terminal-shell[data-theme] .ipo-status-badge.upcoming { color: var(--purple); background: var(--purple-soft); }
-.terminal-shell[data-theme] .ipo-status-badge.open { color: var(--green); background: color-mix(in srgb, var(--green) 10%, var(--surface)); }
-.terminal-shell[data-theme] .ipo-workspace .ipo-subscription-block {
-  padding: 10px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-}
-.terminal-shell[data-theme] .ipo-workspace .ipo-subscription-block > small { color: var(--muted); font-size: 10px; }
-.terminal-shell[data-theme] .ipo-workspace .ipo-subscription-block .ipo-gmp-pending { color: var(--muted); font-size: 10px; font-weight: 400; }
-.terminal-shell[data-theme] .ipo-workspace .ipo-facts { gap: 9px; }
-.terminal-shell[data-theme] .ipo-facts > span + span { padding-left: 10px; border-left: 1px solid var(--line); }
-.terminal-shell[data-theme] .ipo-facts small { color: var(--muted); font-size: 10px; }
-.terminal-shell[data-theme] .ipo-facts b { color: var(--ink); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
-.terminal-shell[data-theme] .ipo-card > footer { color: var(--muted); border-color: var(--line); font-size: 10px; }
-.terminal-shell[data-theme] .ipo-research-link {
-  color: var(--purple);
-  border: 1px solid color-mix(in srgb, var(--purple) 35%, var(--line));
-  background: linear-gradient(115deg, var(--purple-soft), var(--studio-raised));
-  border-radius: 10px;
-  min-height: 48px;
-  padding: 9px 11px;
-}
-.terminal-shell[data-theme] .ipo-research-link small { color: var(--muted); }
-.terminal-shell[data-theme] .ipo-research-link > svg { flex: none; width: 30px; height: 30px; padding: 7px; color: #fff; background: var(--studio-accent); border-radius: 8px; }
-.terminal-shell[data-theme] .ipo-disclaimer { color: var(--muted); border-top: 1px solid var(--line); padding-top: 9px; font-size: 9px; line-height: 1.5; }
-.terminal-shell[data-theme] :is(.allotment-privacy, .allotment-explainer, .allotment-alert-toggle, .allotment-refresh) { color: var(--muted); background: var(--studio-raised); border-color: var(--studio-border); }
-.terminal-shell[data-theme] .allotment-card header b { color: var(--ink); }
-
 /* Restrained interaction: no moving chart, pulsing prices or perpetual glow. */
 @media (hover: hover) {
   .terminal-shell[data-theme] :is(.home-recent-list > button, .home-discovery-card, .instrument-row, .position-row, .notification-item, .trade-symbol-menu > div > button):hover {
     background: var(--purple-soft);
   }
-  .terminal-shell[data-theme] :is(.ipo-research-link, .icon-button, .ipo-filter-tabs button, .ipo-card):hover { border-color: color-mix(in srgb, var(--purple) 65%, var(--line)); }
+  .terminal-shell[data-theme] :is(.icon-button):hover { border-color: color-mix(in srgb, var(--purple) 65%, var(--line)); }
 }
 .auth-screen { color: #eef0ff; background: radial-gradient(ellipse at 80% 0, #5b2d8140, transparent 50%), #070d20; }
 .auth-screen .auth-card { color: #eef0ff; border-color: #2c3859; background: linear-gradient(145deg, #111832, #0b142b); box-shadow: 0 20px 80px #00000035; }
 .auth-screen :is(.auth-privacy-note, .auth-download-link) { color: #d5c3ff; border-color: #2c3859; background: #121d37; }
 .auth-screen :is(.auth-disclaimer, .auth-download-link small, .auth-privacy-note small) { color: #a4adc7; }
-@media (max-width: 600px) {
-  .terminal-shell[data-theme] .ipo-workspace .ipo-card { padding: 13px; gap: 10px; border-radius: 13px; }
-  .terminal-shell[data-theme] .ipo-card > header { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; }
-  .terminal-shell[data-theme] .ipo-company-mark { width: 40px; height: 40px; }
-  .terminal-shell[data-theme] .ipo-card > header > div > b { font-size: 12px; }
-  .terminal-shell[data-theme] .ipo-facts b { font-size: 11px; }
-  .terminal-shell[data-theme] .ipo-status-badge { font-size: 7px; padding: 4px 5px; }
-}

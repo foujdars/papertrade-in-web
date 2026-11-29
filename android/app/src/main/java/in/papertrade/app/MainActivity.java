@@ -34,6 +34,5 @@ public class MainActivity extends BridgeActivity {
         }
         NotificationDelivery.refreshBranding(this);
         // Retire the imprecise device-polling schedules after the app update.
-        IpoGmpAlertWorker.cancel(this);
     }
 }

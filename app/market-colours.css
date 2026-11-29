@@ -8,21 +8,8 @@
 :root:root .india-flows { --flow-buy: var(--green); --flow-sell: var(--red); --flow-dii-sell: var(--red); }
 
 /* Directional text and badges; white button/tile labels remain readable. */
-:root:root :is(.up, .positive, .buy-tag, .buy-active, .advanced-buy, .risk-target-line,
-  .chart-or-line.high, .chart-or-tag.high, .chart-pd-line.high, .chart-prior-mark.year,
-  .smc-direction-key b, .india-vix-status.calm, .india-pcr-labels span:first-child,
-  .fa-badge.review, .ipo-gmp-panel.high, .ipo-stage.open, .ipo-stage.allotted,
-  .ipo-status-badge.open, .ipo-alert-toggle.active, .ipo-source-line span, .ipo-subscription-block em,
-  .price-alert-status.pending, .price-alert-status.filled, .price-alert-status.triggered,
-  .technical-monitor-state, .technical-summary > svg, .home-risk-meter em.risk-low,
-  .pnl-calendar-day.profit, .pnl-trade-row > span:first-child.win, .home-session-board span.is-open,
-  .chart-session-chip.is-open, .study-pane-heading.is-oversold .study-pane-value) { color: var(--green); }
-:root:root :is(.down, .negative, .sell-tag, .sell-active, .advanced-sell, .risk-stop-line,
-  .chart-or-line.low, .chart-or-tag.low, .chart-pd-line.low, .smc-direction-key em,
-  .india-vix-status.high, .india-pcr-labels span:last-child, .fa-badge.rejected, .fa-error,
-  .ipo-gmp-panel.low, .price-alert-status.rejected, .price-action-sheet [role="alert"],
-  .home-risk-meter em.risk-high, .pnl-calendar-day.loss, .pnl-trade-row > span:first-child.loss, .auth-error, .notification-center-actions button,
-  .pnl-trade-actions button, .pnl-stat-icon.loss, .tw-errors, .indicator-error) { color: var(--red); }
+:root:root :is(.up, .positive, .buy-tag, .buy-active, .advanced-buy, .risk-target-line, .chart-or-line.high, .chart-or-tag.high, .chart-pd-line.high, .chart-prior-mark.year, .smc-direction-key b, .india-vix-status.calm, .india-pcr-labels span:first-child, .fa-badge.review, .price-alert-status.pending, .price-alert-status.filled, .price-alert-status.triggered, .technical-monitor-state, .technical-summary > svg, .home-risk-meter em.risk-low, .pnl-calendar-day.profit, .pnl-trade-row > span:first-child.win, .home-session-board span.is-open, .chart-session-chip.is-open, .study-pane-heading.is-oversold .study-pane-value) { color: var(--green); }
+:root:root :is(.down, .negative, .sell-tag, .sell-active, .advanced-sell, .risk-stop-line, .chart-or-line.low, .chart-or-tag.low, .chart-pd-line.low, .smc-direction-key em, .india-vix-status.high, .india-pcr-labels span:last-child, .fa-badge.rejected, .fa-error, .price-alert-status.rejected, .price-action-sheet [role="alert"], .home-risk-meter em.risk-high, .pnl-calendar-day.loss, .pnl-trade-row > span:first-child.loss, .auth-error, .notification-center-actions button, .pnl-trade-actions button, .pnl-stat-icon.loss, .tw-errors, .indicator-error) { color: var(--red); }
 
 /* Primary buy/sell actions have one solid candle shade, without gradients. */
 :root:root :is(.chart-trade-buttons .buy, .fno-trade-actions > button.buy,

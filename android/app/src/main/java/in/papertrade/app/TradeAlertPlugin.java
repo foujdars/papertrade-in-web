@@ -51,17 +51,6 @@ public class TradeAlertPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void setIpoAlerts(PluginCall call) {
-        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
-        getContext().getSharedPreferences(IpoGmpAlertWorker.PREFERENCES_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(IpoGmpAlertWorker.ENABLED_KEY, enabled)
-            .apply();
-        IpoGmpAlertWorker.cancel(getContext());
-        call.resolve();
-    }
-
-    @PluginMethod
     public void setPriceAlerts(PluginCall call) {
         JSArray requested = call.getArray("alerts", new JSArray());
         JSONArray active = new JSONArray();
@@ -119,7 +108,6 @@ public class TradeAlertPlugin extends Plugin {
     public void configurePush(PluginCall call) {
         JSObject preferences=call.getObject("preferences",new JSObject());
         getContext().getSharedPreferences(NotificationDelivery.PREFS,0).edit().putString("preferences",preferences.toString()).apply();
-        IpoGmpAlertWorker.cancel(getContext());
         if(Boolean.TRUE.equals(call.getBoolean("requestPermission",false)) && Build.VERSION.SDK_INT>=33 && getPermissionState("notifications")!=PermissionState.GRANTED) {
             requestPermissionForAlias("notifications",call,"pushPermissionCallback");return;
         }

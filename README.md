@@ -119,8 +119,7 @@ and inactive registrations do not generate repeat messages. An uncertain push
 transport outcome is recorded as `needs-review`, rather than blindly resent.
 
 The external scheduler must continue calling `/api/notifications/dispatch` with
-the existing cron authorization; no new scheduled job is needed. IPO feed failures
-no longer block Analysis, session and review processing. Notification settings
+the existing cron authorization and scheduler. Notification settings
 show whether the general and technical dispatchers have reported successful runs
 within three minutes. This status confirms server activity, not phone receipt.
 The Android changes require rebuilding the APK for the Analysis notification
@@ -156,13 +155,11 @@ Bot configurations, candle consumption and trades are stored together in this br
 
 Run `npm run test:bot` for EMA setups across all eight timeframes, trend filters, signal stops, risk sizing, freshness/gap checks, multi-timeframe conflicts and duplicate prevention, persisted state, daily limits, cooldown, protected exits and all four assets. Run `node tests/browser/paper-bot.cjs` against a preview with `TEST_BASE_URL` (default `http://localhost:3232`), `PLAYWRIGHT_MODULE_PATH` and optional `CHROMIUM_PACKAGE` for the browser checks.
 
-## Notification controls and IPO context
+## Notification controls
 
 Open the notification bell to switch **EMA 21 alerts** (BTC, ETH and Gold, 5m/15m) and **EMA 5 alerts** (BTC, 5m/15m) on or off independently. Both remain on by default for existing installations. Choices persist on the current browser/device, sync to its registered push token, and are checked by server dispatch, browser push, Android delivery and the in-app inbox. Custom chart alerts retain their own settings. A failed background sync is shown with a retry option; local preferences still apply and registration uses the saved choices when reconnecting.
 
-IPO notification titles begin with **IPO**. Descriptions name the full issuer and event, relevant bidding/allotment/listing dates, available price context and the destination for details or official results. GMP includes its update time, is identified as unofficial, and is omitted when stale or future-dated. A listing does not by itself claim that allotment results have been published. Existing server evidence checks, freshness windows and duplicate prevention remain in place.
-
-Run `npm run test:notifications` for notification policies, device registration, independent EMA delivery and IPO wording. The optional native helper check uses `javac` and skips when a JDK is unavailable. Run `node tests/browser/notification-controls.cjs` against a preview with `TEST_BASE_URL`, `PLAYWRIGHT_MODULE_PATH` and optional `CHROMIUM_PACKAGE` for panel controls, persistence, cross-tab updates and viewport checks. Native receiver and legacy worker changes require an Android rebuild to reach installed APKs.
+Run `npm run test:notifications` for notification policies, device registration, and independent EMA delivery. The optional native helper check uses `javac` and skips when a JDK is unavailable. Run `node tests/browser/notification-controls.cjs` against a preview with `TEST_BASE_URL`, `PLAYWRIGHT_MODULE_PATH` and optional `CHROMIUM_PACKAGE` for panel controls, persistence, cross-tab updates and viewport checks. Native receiver changes require an Android rebuild to reach installed APKs.
 
 ## Analysis: peer comparison and Top Stocks
 

@@ -21,15 +21,14 @@
   .terminal-shell .workspace { margin-left: var(--desktop-rail); min-width: 0; min-height: 0; grid-template-columns: minmax(0, 1fr) 290px; }
   .terminal-shell .workspace.order-panel-collapsed { grid-template-columns: minmax(0, 1fr) 0; }
   .terminal-shell .workspace.section-watchlist { grid-template-columns: minmax(0, 1fr); }
-  /* A shared viewport rectangle: inset alone does not position static news,
-     and width:100% plus a left inset pushes IPO content beyond the window. */
-  .terminal-shell :is(.home-workspace, .market-discovery-panel, .global-markets, .news-workspace, .navigation-page-backdrop, .fno-focus-workspace) {
+  /* Use a shared viewport rectangle for full workspace panels. */
+  .terminal-shell :is(.home-workspace, .market-discovery-panel, .global-markets, .navigation-page-backdrop, .fno-focus-workspace) {
     position: fixed; inset: var(--desktop-header) 0 0 var(--desktop-rail);
     width: auto; max-width: none; height: auto; min-width: 0; min-height: 0;
     margin: 0; overflow: hidden;
   }
-  .terminal-shell :is(.market-discovery-panel, .global-markets, .news-workspace, .navigation-page-backdrop) { padding: var(--desktop-gap); }
-  .terminal-shell :is(.news-workspace, .navigation-page-backdrop) { z-index: 85; }
+  .terminal-shell :is(.market-discovery-panel, .global-markets, .navigation-page-backdrop) { padding: var(--desktop-gap); }
+  .terminal-shell :is(.navigation-page-backdrop) { z-index: 85; }
   .terminal-shell .navigation-page { width: 100%; max-width: none; height: 100%; min-height: 0; margin: 0; padding: 18px; border-radius: 14px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .terminal-shell :is(.holdings-modal, .orders-modal, .pnl-modal).navigation-page { width: 100%; max-height: none; align-self: stretch; }
   .terminal-shell .navigation-page .modal-head { position: sticky; top: -18px; z-index: 3; padding-block: 12px; margin-bottom: 14px; background: var(--surface); }
@@ -84,16 +83,6 @@
   .terminal-shell .home-hub.home-studio .market-directory-row { min-height: 74px; }
   .terminal-shell .home-hub.home-studio .home-attention { grid-column: 1 / -1; max-height: 150px; overflow: auto; }
   .terminal-shell .home-hub.home-studio .home-preference-message { grid-column: 1 / -1; }
-  /* Fixed news controls and a full-width, independently scrolling headline grid. */
-  .terminal-shell .news-content { width: 100%; max-width: none; height: 100%; min-height: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-  .terminal-shell .news-header { flex: none; min-height: 42px; margin: 0; }
-  .terminal-shell .news-header h1 { font-size: 24px; }
-  .terminal-shell :is(.news-toolbar, .news-filters, .news-feed-status) { flex: none; margin: 0; }
-  .terminal-shell .news-list { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 12px; padding: 2px 4px 12px 2px; overflow-y: auto; border: 0; border-radius: 0; background: none; scrollbar-width: thin; }
-  .terminal-shell .news-list article { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-  .terminal-shell .news-list article:last-child { border-bottom: 1px solid var(--line); }
-  .terminal-shell .news-list h2 { margin-block: 10px 14px; font-size: 15px; line-height: 1.5; }
-  .terminal-shell .news-empty { flex: 1; display: grid; place-content: center; margin: 0; }
 
   /* Charts keep their full-height canvas and all existing controls. */
   .terminal-shell .workspace.section-trade { padding: 12px; gap: 12px; }
@@ -121,29 +110,6 @@
   .terminal-shell .workspace.section-watchlist .instrument-list { grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
   .terminal-shell .market-discovery-panel .trend-stock-row,
   .terminal-shell .workspace.section-watchlist .instrument-row { min-height: 80px; padding: 14px; border-radius: 12px; }
-  /* IPOs: persistent controls; loading/empty states span the whole list. */
-  .terminal-shell .ipo-discovery-panel { display: flex; flex-direction: column; }
-  .terminal-shell .ipo-workspace.ipo-studio { flex: 1; width: 100%; max-width: none; min-height: 0; height: 100%; margin: 0; padding: 0; overflow: hidden; }
-  .terminal-shell .ipo-studio > div:not([hidden]) { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-  .terminal-shell .ipo-studio :is(.ipo-view-tabs, .ipo-discovery-controls, .ipo-status-chips, .ipo-status-message, .ipo-context-note) { flex: none; min-width: 0; margin: 0; }
-  .terminal-shell .ipo-studio .ipo-view-tabs { width: min(480px, 100%); }
-  .terminal-shell .ipo-studio .ipo-discovery-controls { display: grid; grid-template-columns: minmax(240px, 480px) 180px 38px; justify-content: start; align-items: center; }
-  .terminal-shell .ipo-studio .ipo-discovery-controls .modern-select { width: 180px; }
-  .terminal-shell .ipo-studio .ipo-board-tabs { flex: 0 1 480px; min-width: 0; }
-  .terminal-shell .ipo-studio .ipo-status-chips { flex-wrap: wrap; padding: 0; overflow: visible; }
-  .terminal-shell .ipo-studio .ipo-status-chips button { flex: 0 1 auto; min-width: 100px; }
-  .terminal-shell .ipo-studio .ipo-card-list { flex: 1; min-height: 0; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); align-content: start; gap: 14px; overflow-y: auto; padding: 2px 5px 12px 2px; scrollbar-width: thin; }
-  .terminal-shell .ipo-studio .ipo-compact-card { padding: 16px; border-radius: 12px; }
-  .terminal-shell .ipo-studio .ipo-card-list:has(> :is(.candle-loading, .ipo-empty):only-child) { grid-template-rows: 1fr; }
-  .terminal-shell .ipo-studio .ipo-card-list > :is(.candle-loading, .ipo-empty) { grid-column: 1 / -1; align-self: stretch; justify-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 180px; }
-  .terminal-shell .ipo-studio :is(.ipo-calendar, .ipo-detail-studio) { height: 100%; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-  .terminal-shell .ipo-studio .ipo-detail-studio { max-width: none; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; align-items: start; gap: 14px; padding: 0 8px 16px 0; }
-  .terminal-shell .ipo-detail-studio > * { min-width: 0; }
-  .terminal-shell .ipo-detail-studio :is(.ipo-detail-navigation, .ipo-detail-company) { grid-column: 1 / -1; }
-  .terminal-shell .ipo-detail-studio .ipo-detail-overview { grid-column: 1; grid-row: 3; }
-  .terminal-shell .ipo-detail-studio .ipo-timeline-disclosure { grid-column: 1; grid-row: 4; }
-  .terminal-shell .ipo-detail-studio .ipo-registrar { grid-column: 1; grid-row: 5; }
-  .terminal-shell .ipo-detail-studio .ipo-demand-card { grid-column: 2; grid-row: 3 / 6; }
   .terminal-shell .pnl-modal.navigation-page .pnl-analysis-grid { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 20px; }
   .terminal-shell .pnl-trade-row { padding: 18px 20px; }
   .terminal-shell .holdings-layout { gap: 24px; }

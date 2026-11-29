@@ -15,7 +15,7 @@
     content: "";
     position: absolute;
     inset: 5px auto auto 0;
-    width: calc(100% / 6);
+    width: calc(100% / 5);
     height: 44px;
     border-radius: 14px;
     background: color-mix(in srgb, var(--purple) 11%, transparent);
@@ -55,12 +55,12 @@
   .terminal-shell[data-motion="full"] .home-market-orbit { animation-delay: 50ms; }
 
   /* Short bounded stagger: do not delay large watchlists or restart on quote updates. */
-  .terminal-shell[data-motion="full"] :is(.home-index-card, .home-discovery-card, .home-launchpad > div > button, .home-recent-list > button, .ipo-card, .notification-item) {
+  .terminal-shell[data-motion="full"] :is(.home-index-card, .home-discovery-card, .home-launchpad > div > button, .home-recent-list > button, .notification-item) {
     animation: pt-rise-in var(--motion-enter) var(--motion-ease) backwards;
   }
-  .terminal-shell[data-motion="full"] :is(.home-index-card, .home-discovery-card, .home-launchpad > div > button, .home-recent-list > button, .ipo-card, .notification-item):nth-child(2) { animation-delay: 35ms; }
-  .terminal-shell[data-motion="full"] :is(.home-index-card, .home-discovery-card, .home-launchpad > div > button, .home-recent-list > button, .ipo-card, .notification-item):nth-child(3) { animation-delay: 70ms; }
-  .terminal-shell[data-motion="full"] :is(.home-launchpad > div > button, .home-recent-list > button, .ipo-card, .notification-item):nth-child(n+4):nth-child(-n+6) { animation-delay: 100ms; }
+  .terminal-shell[data-motion="full"] :is(.home-index-card, .home-discovery-card, .home-launchpad > div > button, .home-recent-list > button, .notification-item):nth-child(2) { animation-delay: 35ms; }
+  .terminal-shell[data-motion="full"] :is(.home-index-card, .home-discovery-card, .home-launchpad > div > button, .home-recent-list > button, .notification-item):nth-child(3) { animation-delay: 70ms; }
+  .terminal-shell[data-motion="full"] :is(.home-launchpad > div > button, .home-recent-list > button, .notification-item):nth-child(n+4):nth-child(-n+6) { animation-delay: 100ms; }
 
   .terminal-shell[data-motion="full"] :is(.more-menu-panel, .notification-center-panel, .home-stock-preview, .trade-symbol-menu, .chart-function-menu, .timeframe-menu, .watchlist-selector-menu) {
     animation: pt-panel-in var(--motion-enter) var(--motion-ease);
@@ -76,7 +76,7 @@
     animation: pt-rise-in var(--motion-enter) var(--motion-ease);
   }
 
-  .terminal-shell[data-motion="full"] :is(.mobile-bottom-nav, .topbar, .home-section, .market-command-hero, .ipo-card, .home-index-card) {
+  .terminal-shell[data-motion="full"] :is(.mobile-bottom-nav, .topbar, .home-section, .market-command-hero, .home-index-card) {
     transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
   }
   .terminal-shell[data-motion="full"] .mobile-bottom-nav::before {
@@ -86,13 +86,13 @@
   .terminal-shell[data-motion="full"] .theme-toggle > svg {
     animation: pt-icon-in 220ms var(--motion-ease);
   }
-  .terminal-shell[data-motion="full"] :is(.scanner-family-tabs, .market-scanner-tabs, .ipo-filter-tabs, .density-picker, .scanner-mode-toggle) button {
+  .terminal-shell[data-motion="full"] :is(.scanner-family-tabs, .market-scanner-tabs, .density-picker, .scanner-mode-toggle) button {
     transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
   }
-  .terminal-shell[data-motion="full"] :is(.top-actions .icon-button, .home-hero-actions button, .home-launchpad button, .home-discovery-card, .home-index-card, .home-stock-preview-actions button, .scanner-run-button, .ipo-refresh-button, .mobile-bottom-nav button) {
+  .terminal-shell[data-motion="full"] :is(.top-actions .icon-button, .home-hero-actions button, .home-launchpad button, .home-discovery-card, .home-index-card, .home-stock-preview-actions button, .scanner-run-button, .mobile-bottom-nav button) {
     transition: scale var(--motion-fast) var(--motion-ease), translate var(--motion-fast) var(--motion-ease), background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
   }
-  .terminal-shell[data-motion="full"] :is(.top-actions .icon-button, .home-hero-actions button, .home-launchpad button, .home-discovery-card, .home-index-card, .home-stock-preview-actions button, .scanner-run-button, .ipo-refresh-button, .mobile-bottom-nav button):not(:disabled):active {
+  .terminal-shell[data-motion="full"] :is(.top-actions .icon-button, .home-hero-actions button, .home-launchpad button, .home-discovery-card, .home-index-card, .home-stock-preview-actions button, .scanner-run-button, .mobile-bottom-nav button):not(:disabled):active {
     scale: .97;
   }
   .terminal-shell[data-motion="full"] :is(.home-global-search, .search-box) {

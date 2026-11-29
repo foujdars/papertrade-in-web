@@ -1,16 +1,12 @@
-// Push only: no page cache, PAN storage or app-open polling.
+// Push only: no page cache or app-open polling.
 self.addEventListener("install",()=>self.skipWaiting());
 function store(mode,operation){return new Promise((resolve,reject)=>{const request=indexedDB.open("papertrade-push-v3",1);request.onupgradeneeded=()=>request.result.createObjectStore("state");request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction("state",mode);let result;operation(tx.objectStore("state"),value=>{result=value;});tx.oncomplete=()=>{db.close();resolve(result);};tx.onerror=()=>{db.close();reject(tx.error);};};});}
-function safePath(path){return typeof path==="string"&&(/^\/\?screen=(ipo|pnl|fundamentals)$/.test(path)||/^\/\?symbol=[A-Za-z0-9%_.~!()*'\-]{1,300}&timeframe=(1m|3m|5m|15m|30m|1H|4H|1D)$/.test(path)||/^\/ipo-allotment\/(mufg|kfin|bigshare|bse)$/.test(path))?path:"/";}
+function safePath(path){return typeof path==="string"&&(/^\/\?screen=(pnl|fundamentals)$/.test(path)||/^\/\?symbol=[A-Za-z0-9%_.~!()*'\-]{1,300}&timeframe=(1m|3m|5m|15m|30m|1H|4H|1D)$/.test(path))?path:"/";}
 self.addEventListener("message",event=>{if(event.data?.type==="preferences")event.waitUntil(store("readwrite",state=>state.put(event.data.preferences,"preferences")));});
 self.addEventListener("push",event=>{event.waitUntil((async()=>{
   let payload;try{payload=event.data.json();}catch{return;}
   const notice=payload.data||payload;
-  if(!notice.id||typeof notice.title!=="string"||typeof notice.body!=="string"||!["analysis","ipo","allotment","portfolio","practice","trade","session"].includes(notice.kind)||Number(notice.expiresAt)<=Date.now()||!Number.isFinite(Number(notice.expiresAt)))return;
-  if(notice.kind==="ipo"||notice.kind==="allotment"){
-    if(!/^IPO\b/i.test(notice.title.trim()))notice.title="IPO: "+notice.title.replace(/^[^\p{L}\p{N}]+/u,"").trim();
-    if(!notice.body.trim())notice.body=notice.kind==="allotment"?"An IPO allotment update is available. Open the official registrar to check the company and your result.":"An IPO update is available.";
-  }
+  if(!notice.id||typeof notice.title!=="string"||typeof notice.body!=="string"||!["analysis","portfolio","practice","trade","session"].includes(notice.kind)||Number(notice.expiresAt)<=Date.now()||!Number.isFinite(Number(notice.expiresAt)))return;
   const accepted=await store("readwrite",(state,done)=>{
     const prefs=state.get("preferences");prefs.onsuccess=()=>{
       const p=prefs.result;
@@ -35,7 +31,6 @@ self.addEventListener("push",event=>{event.waitUntil((async()=>{
 })());});
 self.addEventListener("notificationclick",event=>{
   event.notification.close();
-  const legacy=event.notification.data?.registrar;
-  const path=safePath(event.notification.data?.url||(["mufg","kfin","bigshare","bse"].includes(legacy)?"/ipo-allotment/"+legacy:"/"));
+  const path=safePath(event.notification.data?.url);
   event.waitUntil(self.clients.openWindow(new URL(path,self.location.origin).href));
 });

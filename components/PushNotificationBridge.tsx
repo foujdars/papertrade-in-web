@@ -22,9 +22,9 @@ export function PushNotificationBridge({ userId, reviewCount }: { userId?: strin
     };
     const consume=async()=>{
       if(Capacitor.getPlatform()!=="android")return;
-      try{const result=await getNativeTradeAlert().consumeNotifications();if(!disposed)for(const item of result?.notifications||[])addPaperTradeNotification({...item,kind:item.kind==="allotment"?"ipo":item.kind==="practice"||item.kind==="session"?"market":item.kind});}catch{/* Older Android app: no repeated prompts. */}
+      try{const result=await getNativeTradeAlert().consumeNotifications();if(!disposed)for(const item of result?.notifications||[])addPaperTradeNotification({...item,kind:item.kind==="practice"||item.kind==="session"?"market":item.kind});}catch{/* Older Android app: no repeated prompts. */}
     };
-    const message=(event:MessageEvent)=>{if(event.data?.type==="papertrade-push"){const item=event.data.notice;if(item?.id&&item?.title)addPaperTradeNotification({...item,kind:item.kind==="allotment"?"ipo":item.kind==="practice"||item.kind==="session"?"market":item.kind});}};
+    const message=(event:MessageEvent)=>{if(event.data?.type==="papertrade-push"){const item=event.data.notice;if(item?.id&&item?.title)addPaperTradeNotification({...item,kind:item.kind==="practice"||item.kind==="session"?"market":item.kind});}};
     connect();void consume();const timer=setInterval(()=>{if(document.visibilityState==="visible"){void consume();void syncPushDevice().catch(()=>undefined);}},60000);
     window.addEventListener("pointerdown",ask,{once:true});
     document.addEventListener("visibilitychange",connect);navigator.serviceWorker?.addEventListener("message",message);

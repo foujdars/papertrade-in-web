@@ -22,17 +22,16 @@ export async function POST(request: Request) {
     const { db, messaging } = await pushServices(), id = createHash("sha256").update(body.token).digest("hex"), ref = db.collection("notificationDevices").doc(id);
     const existing = await ref.get();
     if (existing.exists && existing.data()?.userId !== data.user.id) return Response.json({error:"This device registration belongs to another session. Sign out and reconnect."},{status:403});
-    const preferences = notificationPreferences({ ...(body.preferences ?? {}), ipo: true, allotment: true, trades: true, reviews: true, practice: true, sessions: true, hideAmounts: false }), paused = preferences.pausedUntil > Date.now();
-    for (const topic of ["papertrade-ipo-v3", "papertrade-allotment-v3", "papertrade-sessions-v1"]) {
-      const result = !body.remove && !paused
-        ? await messaging.subscribeToTopic(body.token, topic)
-        : await messaging.unsubscribeFromTopic(body.token, topic);
-      if (result.failureCount) throw new Error("Topic registration failed");
-    }
+    const preferences = notificationPreferences({ ...(body.preferences ?? {}), trades: true, reviews: true, practice: true, sessions: true, hideAmounts: false }), paused = preferences.pausedUntil > Date.now();
+    const topic = "papertrade-sessions-v1";
+    const result = !body.remove && !paused
+      ? await messaging.subscribeToTopic(body.token, topic)
+      : await messaging.unsubscribeFromTopic(body.token, topic);
+    if (result.failureCount) throw new Error("Topic registration failed");
     if (body.remove) { await ref.delete(); return Response.json({ ok: true }); }
     const count = Math.min(10000, Math.max(0, Math.floor(Number(body.reviewCount) || 0)));
     const shockerWatch = Array.isArray(body.shockerWatch) ? normalizeShockerWatch(body.shockerWatch).map(({ symbol, instrumentKey }) => ({ symbol, instrumentKey })) : undefined;
-    // Store no holdings, PAN, P&L amount, names or credentials with push tokens.
+    // Store no holdings, P&L amount, names or credentials with push tokens.
     await ref.set({ userId: data.user.id, token: body.token, platform: body.platform === "android" ? "android" : "web", preferences, lastActive: Date.now(), reviewDate: indiaClock(Date.now()).day, reviewCount: count, expiresAt: new Date(Date.now() + 90 * 86400000), ...(shockerWatch ? { shockerWatch, shockerCount: shockerWatch.length } : {}) }, { merge: true });
     return Response.json({ ok: true });
   } catch { return Response.json({ error: "Could not register background delivery. Please retry." }, { status: 503 }); }

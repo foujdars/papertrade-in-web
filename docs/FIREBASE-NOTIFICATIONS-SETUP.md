@@ -48,7 +48,7 @@ Run an authenticated HTTPS GET to `https://www.papertrade.site/api/notifications
 
 Use a server-side scheduler with minute-level scheduling and secure headers. Vercel Hobby's daily cron limit is insufficient. A paid scheduler or hosting-plan change requires the owner's approval; none has been created automatically.
 
-The handler uses an overlap lock and persistent outbox. It establishes an initial allotment baseline without broadcasting old results. Ambiguous send failures are marked **needs-review**, not blindly resent. Monitor 503 responses and outbox records stuck in sending/needs-review; absence of errors alone is not proof that a phone received a message.
+The handler uses an overlap lock and persistent outbox. Ambiguous send failures are marked **needs-review**, not blindly resent. Monitor 503 responses and outbox records stuck in sending/needs-review; absence of errors alone is not proof that a phone received a message.
 
 Device review processing rotates through 250 records per invocation. At larger user counts, expand this to a durable queue/sharded schedule before launch; the ten-minute review window is not an unlimited-capacity broadcast mechanism.
 
@@ -56,19 +56,15 @@ Device review processing rotates through 250 records per invocation. At larger u
 
 | Audience | Timing | Message style |
 | --- | --- | --- |
-| Users who enable IPO updates | 9:05 am, only if relevant | “Today's IPO spotlight 👀” — one combined digest of fresh GMP ≥15% and issues closing today |
-| Same audience | 1:30 pm, only for issues still accepting applications today | “Your afternoon IPO reminder ⏳” — closes today; check broker cutoff |
-| Users who enable allotment updates | After source-confirmed publication is detected | “The wait is over—[company] allotment is out 🔔” — official registrar link |
-| Users who enable IPO updates | Once actual listing price is available on listing day | “From GMP to reality: today's listings” — actual price and return vs issue price, silent |
 | The affected Android user | When configured target/stop is detected by the running monitor | Paper-trade protection event; open the app to review. Never claim a real order was executed |
 | Users who separately opt into reviews and traded that day | 5:15 pm weekdays | “The market has closed. Your lesson hasn't.” |
 | Users who separately opt into practice reminders, inactive ≥3 days | Sunday 6 pm, once weekly | “No catch-up needed. Just one candle.” |
 
-Routine IPO digests are capped at two a day. When both were sent, optional personal review/practice is skipped for IPO subscribers. Verified allotments and actual listings are separate event-driven updates; multiple issues detected together are combined. All notifications are silent between 9 pm and 8 am. Stale digests expire rather than appearing hours later. No repeated “awaiting allotment” alerts or guaranteed-profit language.
+Most notifications are silent between 9 pm and 8 am IST. Market-session opening alerts can remain audible overnight.
 
-The 9:05, 1:30 and 5:15 slots each accept scheduler runs for ten minutes, with stable per-slot IDs. Delivery is not an exact-time guarantee: network loss, Doze, permission denial, browser restrictions and Android force-stop can delay or prevent it. Android normally needs to be opened once after installation and notification permission granted.
+The weekday review window starts at 5:15 pm and lasts ten minutes. Reviews use stable daily IDs. Delivery is not an exact-time guarantee: network loss, Doze, permission denial, browser restrictions and Android force-stop can delay or prevent it. Android normally needs to be opened once after installation and notification permission granted.
 
-Background notifications cover IPOs, opted-in summaries and separately configured server alerts. Server price-level monitoring and a consenting Android delivery test are now implemented; activation is still gated on a healthy scheduler. See [Android activation](closed-app-android-activation.md). This does **not** implement an always-on trade execution engine. The existing Android foreground service remains separate protection for targets/stops.
+Background notifications cover market sessions, summaries and separately configured server alerts. Server price-level monitoring and a consenting Android delivery test are now implemented; activation is still gated on a healthy scheduler. See [Android activation](closed-app-android-activation.md). This does **not** implement an always-on trade execution engine. The existing Android foreground service remains separate protection for targets/stops.
 
 ## Closed-app technical alerts
 
@@ -86,7 +82,7 @@ not verified. No scheduler or paid service has been provisioned automatically.
    not include PAN, account balances or brokerage order credentials.
 3. Schedule an additional authenticated GET to
    `https://www.papertrade.site/api/technical-alerts/dispatch` every minute using
-   the same secret header. It is separate from the IPO notification dispatcher.
+   the same secret header. It is separate from the background notification dispatcher.
    Run the heartbeat outside market hours too: alert creation checks that the
    last successful run was within three minutes. Market-session checks prevent
    out-of-session candle evaluation. Review scheduler/Firestore/FCM costs before
@@ -119,11 +115,11 @@ FCM transport acknowledgement alone is not evidence of end-device delivery.
 Release audit: Next.js was updated from 16.3.0 to 16.3.3, clearing the critical npm advisories GHSA-p293-qw3h-jr36 and GHSA-2xp9-vwfh-vxw4. Other dependency findings still require later review; a passing build is not a clean security audit.
 
 1. Redeploy with server configuration; verify the config endpoint reports enabled and the dispatcher rejects an incorrect secret.
-2. Establish the initial baseline, register a consenting test account/device and confirm Firestore stores no trade prices or PAN.
+2. Register a consenting test account/device and confirm Firestore stores no trade prices or PAN.
 3. Build a new Android version with the supplied configuration and the existing release signing identity; do not overwrite the previous downloadable APK until verified.
-4. Send a **single-token data message** to the test device with id, title, body, kind, url, expiresAt (milliseconds) and silent (string). Do not send a test to production IPO topics. Firebase Console notification campaigns bypass this custom data-only policy and are not a substitute for this test.
+4. Send a **single-token data message** to the test device with id, title, body, kind, url, expiresAt (milliseconds) and silent (string). Firebase Console notification campaigns bypass this custom data-only policy and are not a substitute for this test.
 5. Close the app normally, check receipt/current logo, tap-through, expiry, quiet hours, opt-out, sign-out and account deletion. Test a browser installation too.
-6. Verify a scheduled digest once; repeating the dispatcher must not resend it. Verify a newly published allotment, followed by a temporary source failure, never re-alerts as a fresh result.
+6. Verify a scheduled market-session alert. Repeating the dispatcher should deliver the alert only once.
 7. Enable the scheduler only after these tests. Review delivery failures, Firestore usage and scheduler costs.
 
 The server cleans up inactive device records during its scan. Review outbox retention and TTL costs, and migrate numeric expiry fields to a Firestore Timestamp field before configuring TTL. Device TTL should not independently delete documents before topic unsubscription. No automatic TTL policy has been enabled.

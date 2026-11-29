@@ -52,7 +52,7 @@ No new APK/store release is produced by publishing the website.
   placement/restart, search, favourites/restart, toolbar visibility, responsive
   sheet bounds, dark theme, dismissal and Android page-pinch guard.
 - `tests/browser/drawing-dashboard.cjs`: header ordering at 320/390/768/1280px,
-  all tool tiles and emulated pinch on Home/P&L/IPO/Watchlist.
+  all tool tiles and emulated pinch on Home/P&L/Watchlist.
 - Existing `live-chart.cjs` and `chart-labels.cjs` browser regressions.
 
 Browser tests use isolated storage and deterministic feeds. They do not modify

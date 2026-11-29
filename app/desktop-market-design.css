@@ -108,19 +108,8 @@
   .terminal-shell .home-hub.home-studio[data-market="global"] .home-main-grid { grid-column: 1 / -1; grid-row: 2; }
   .terminal-shell .home-hub.home-studio .home-global-account { overflow: auto; }
   /* Shared desktop surfaces follow the same quiet card styling. */
-  .terminal-shell :is(.news-list article,.ipo-compact-card,.navigation-page,.order-ticket,.chart-area) { box-shadow: none; }
-  .terminal-shell :is(.news-header,.market-discovery-head,.modal-head) :is(h1,h2) { font-size: 23px; letter-spacing: -.6px; }
-  .terminal-shell .news-list { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
-  .terminal-shell .news-content { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: 44px 40px 24px minmax(0,1fr); }
-  .terminal-shell .news-header { grid-column: 2; grid-row: 1; }
-  .terminal-shell .news-header h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
-  .terminal-shell .news-toolbar { grid-column: 1; grid-row: 1; gap: 16px; }
-  .terminal-shell .news-filters { grid-column: 1 / -1; grid-row: 2; }
-  .terminal-shell .news-feed-status { grid-column: 1 / -1; grid-row: 3; }
-  .terminal-shell :is(.news-list,.news-empty) { grid-column: 1 / -1; grid-row: 4; }
-  .terminal-shell .news-list article { padding: 16px; border-radius: 10px; }
-  .terminal-shell .news-list h2 { font-size: 14px; line-height: 1.6; }
-  .terminal-shell .ipo-studio .ipo-compact-card { border-radius: 10px; }
+  .terminal-shell :is(.navigation-page,.order-ticket,.chart-area) { box-shadow: none; }
+  .terminal-shell :is(.market-discovery-head,.modal-head) :is(h1,h2) { font-size: 23px; letter-spacing: -.6px; }
   .terminal-shell .navigation-page { border-radius: 10px; padding: 20px; }
   .terminal-shell .workspace.section-trade { padding: 0 var(--desktop-gap) var(--desktop-gap); gap: 14px; }
   .terminal-shell .workspace.section-watchlist .instrument-row { box-shadow: none; border: 1px solid var(--line); border-radius: 10px; }
@@ -135,7 +124,6 @@
     .terminal-shell .home-hub.home-studio .home-market-chooser { grid-column: 1 / 6; }
     .terminal-shell .home-hub.home-studio .home-hero { grid-column: 6 / 13; }
     .terminal-shell .home-hub.home-studio .home-market-chooser > button { padding-inline: 6px; }
-    .terminal-shell .news-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
   }
   @media (max-height: 800px) {
     .terminal-shell .home-hub.home-studio .home-dashboard-scroll { grid-template-rows: 42px 84px 144px minmax(170px,1fr) 122px; gap: 10px; }

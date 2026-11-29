@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Real notification panel: switches, persistence, cross-tab changes and IPO context.
+// Real notification panel: switches, persistence, cross-tab changes and retired-alert filtering.
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
 (async () => {
@@ -15,7 +15,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
     const page = await context.newPage(); const errors=[];
     page.on('pageerror', e => errors.push(e.message));
     await context.route('**/*.supabase.co/**',r=>r.abort());
-    await context.route('**/api/**',r=>r.fulfill({json:{ok:true,enabled:false,quotes:{},candles:[],ipos:[],allotments:[],underlyings:[],instruments:[]}}));
+    await context.route('**/api/**',r=>r.fulfill({json:{ok:true,enabled:false,quotes:{},candles:[],underlyings:[],instruments:[]}}));
     for(let attempt=0;;attempt++){
       try{await page.goto(process.env.TEST_BASE_URL || 'http://127.0.0.1:3234');break;}
       catch(e){if(attempt>=59)throw e;await page.waitForTimeout(1000);}
@@ -44,17 +44,21 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
     await page.waitForFunction(()=>!document.querySelector('[aria-label="EMA 21 alerts"]').checked&&document.querySelector('[aria-label="EMA 5 alerts"]').checked);
     await other.close();
     await page.evaluate(()=>{
-      localStorage.setItem('papertrade-notification-center-v1',JSON.stringify([{id:'ipo-listing-example',kind:'ipo',title:'Example listed today',body:'Example Limited: listed 14 Sept 2026 at ₹120; issue price ₹100 (+20%). Open IPOs for listing details.',createdAt:Date.now(),read:false}]));
+      const createdAt = Date.now();
+      localStorage.setItem('papertrade-notification-center-v1',JSON.stringify([
+        {id:'retired-listing',kind:'ipo',title:'Retired alert',body:'Example',createdAt,read:false},
+        {id:'trade-example',kind:'trade',title:'Paper order filled',body:'RELIANCE',createdAt,read:false},
+      ]));
       window.dispatchEvent(new Event('papertrade:notification-center-change'));
     });
-    await page.getByText('IPO: Example listed today',{exact:true}).waitFor();
-    assert.match(await page.locator('.notification-center-panel').innerText(),/Example Limited: listed 14 Sept 2026 at ₹120; issue price ₹100/);
+    await page.getByText('Paper order filled',{exact:true}).waitFor();
+    assert.equal(await page.getByText('Retired alert',{exact:true}).count(),0);
     for(const width of [320,390,768,1280]){
       await page.setViewportSize({width,height:844});
       assert.ok(await page.locator('.notification-center-panel').evaluate(e=>e.scrollWidth<=e.clientWidth+1),`Panel fits ${width}px`);
     }
     if(process.env.NOTIFICATION_SCREENSHOT)await page.screenshot({path:process.env.NOTIFICATION_SCREENSHOT,fullPage:true});
     assert.deepEqual(errors,[]);
-    console.log('Notification browser checks pass: default switches, independent controls, persistence, cross-tab changes, IPO prefix/context and four viewport widths.');
+    console.log('Notification browser checks pass: default switches, independent controls, persistence, cross-tab changes, retired alert filtering and four viewport widths.');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

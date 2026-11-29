@@ -27,7 +27,7 @@ test("server-renders only the full-screen disclaimer before the home dashboard",
   assert.doesNotMatch(html, /I Understand|acknowledgement|Welcome back/);
   assert.doesNotMatch(html, /Quick launch/);
   assert.doesNotMatch(html, /home-hero-actions|home-market-orbit|Check the market pulse, practise a setup/);
-  assert.doesNotMatch(html, /IPO RADAR|Continue where you left off|No activity yet/);
+  assert.doesNotMatch(html, /Continue where you left off|No activity yet/);
   const dashboard = await readFile(new URL("../components/HomeWorkspace.tsx", import.meta.url), "utf8");
   assert.match(dashboard, /Indian market indices/);
   assert.match(dashboard, /Needs attention/);

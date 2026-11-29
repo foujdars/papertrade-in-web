@@ -3,8 +3,7 @@ import { HeaderPopover } from "./HeaderPopover";
 import { NotificationSettings } from "./NotificationSettings";
 import { StockLogo } from "@/components/StockLogo";
 
-import { Activity, Bell, BellRing, BriefcaseBusiness, CheckCheck, ExternalLink, Rocket, ShieldCheck, Trash2, X } from "lucide-react";
-import { allotmentLink } from "@/lib/ipo-allotment";
+import { Activity, Bell, BellRing, BriefcaseBusiness, CheckCheck, ExternalLink, ShieldCheck, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   clearPaperTradeNotifications,
@@ -27,7 +26,6 @@ function formatNotificationTime(timestamp: number) {
 
 function NotificationIcon({ item }: { item: PaperTradeNotification }) {
   if (item.kind === "analysis") return <Activity size={17} />;
-  if (item.kind === "ipo") return <Rocket size={17} />;
   if (item.kind === "portfolio") return <BriefcaseBusiness size={17} />;
   if (item.kind === "trade") return <ShieldCheck size={17} />;
   return <Activity size={17} />;
@@ -81,12 +79,11 @@ export function NotificationCenter({ open, setOpen }: { open: boolean; setOpen: 
             {items.map((item) => <article key={item.id} className={`notification-item kind-${item.kind}`}>
               {item.kind === "trade" && item.symbol ? <StockLogo symbol={item.symbol} instrumentKey={item.instrumentKey} size={32} /> : <span className="notification-item-icon"><NotificationIcon item={item} /></span>}
               <div><b>{item.title}</b>{item.body ? <p>{item.body}</p> : null}<small>{formatNotificationTime(item.createdAt)} IST</small>
-                {item.url && item.url !== "/?screen=ipo" && <a className="notification-result-link" href={item.url}>{item.kind === "analysis" ? "Explore Analysis" : "View update"} <ExternalLink size={14}/></a>}
+                {item.url && <a className="notification-result-link" href={item.url}>{item.kind === "analysis" ? "Explore Analysis" : "View update"} <ExternalLink size={14}/></a>}
                 {item.timeframe && item.instrument && <button className="notification-result-link" onClick={() => { window.dispatchEvent(new CustomEvent("papertrade:open-technical-chart", { detail: { instrument: item.instrument, timeframe: item.timeframe } })); setOpen(false); }}>Open {item.timeframe} chart <ExternalLink size={14} /></button>}
-                {item.kind === "ipo" && allotmentLink(item.allotmentRegistrar) && <a className="notification-result-link" href={allotmentLink(item.allotmentRegistrar)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Check allotment <ExternalLink size={14} /></a>}
               </div>
             </article>)}
-            {!items.length && <div className="notification-empty"><Bell size={28} /><b>No alerts yet</b><span>Stop-loss, target, portfolio, IPO and market-session alerts will appear here.</span></div>}
+            {!items.length && <div className="notification-empty"><Bell size={28} /><b>No alerts yet</b><span>Stop-loss, target, portfolio and market-session alerts will appear here.</span></div>}
           </div>
         </HeaderPopover>
       </>}

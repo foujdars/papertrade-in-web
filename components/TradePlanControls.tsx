@@ -3,7 +3,7 @@
 import { Check, ChevronDown } from "lucide-react";
 import { useId, useRef } from "react";
 
-export const TRADE_STRATEGIES = ["Breakout", "Pullback", "Reversal", "Trend", "Support / resistance", "News", "Other"];
+export const TRADE_STRATEGIES = ["Breakout", "Pullback", "Reversal", "Trend", "Support / resistance", "Other"];
 
 export function StrategyPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const ref = useRef<HTMLDetailsElement>(null);
