@@ -1,4 +1,4 @@
-import { deltaOptionRoot, isKnownNonCryptoDeltaSymbol } from "./global-contracts.ts";
+import { deltaOptionRoot, isKnownNonCryptoDeltaSymbol, isSupportedDeltaMetalSymbol } from "./global-contracts.ts";
 
 export type ListedDeltaOption = {
   symbol: string;
@@ -23,7 +23,9 @@ export function deltaOptionDirectory(items: readonly ListedDeltaOption[]) {
   const roots = new Map<string, DeltaOption[]>();
   for (const item of items) {
     const root = deltaOptionRoot(item.symbol);
-    if (!root || isKnownNonCryptoDeltaSymbol(item.symbol) || !item.categories.includes("CRYPTO") || item.assetType !== "OPTION" || item.instrumentKey !== `DELTA|${item.symbol}` ||
+    const listed = item.categories.includes("CRYPTO") && !isKnownNonCryptoDeltaSymbol(item.symbol) ||
+      item.categories.includes("METAL") && isSupportedDeltaMetalSymbol(item.symbol);
+    if (!root || !listed || item.assetType !== "OPTION" || item.instrumentKey !== `DELTA|${item.symbol}` ||
       !item.expiry || !Number.isFinite(Date.parse(item.expiry)) ||
       !item.strikePrice || !Number.isFinite(item.strikePrice) || item.strikePrice < 0 ||
       (item.optionType !== "CE" && item.optionType !== "PE")) continue;

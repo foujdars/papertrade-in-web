@@ -66,7 +66,7 @@ export function moneycontrolCryptoSymbols(payload: unknown): string[] {
 function shelfOf(item: DirectoryInstrument): SearchShelfId | "other" {
   const group = marketGroup(item);
   if (group === "india") return "in";
-  if (group === "crypto") return "crypto";
+  if (group === "crypto" || group === "commodities") return "crypto";
   return "other";
 }
 

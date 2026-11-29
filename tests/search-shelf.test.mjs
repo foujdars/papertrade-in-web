@@ -49,7 +49,9 @@ test("a query stays inside the selected tab", () => {
   const rows = searchShelfRows({ shelf: "in", instruments, recent: [], popular, query: "bit" });
   assert.deepEqual(rows.matches.map(item => item.symbol), []);
   const all = searchShelfRows({ shelf: "all", instruments, recent: [], popular, query: "gold" });
-  assert.deepEqual(all.matches, []);
+  assert.deepEqual(all.matches.map(item => item.symbol), ["XAUTUSD"]);
+  const silverSpot = { symbol: "XAGUSD", name: "Silver spot", instrumentKey: "TVC|XAGUSD", categories: ["GLOBAL", "METAL"] };
+  assert.deepEqual(searchShelfRows({ shelf: "crypto", instruments: [...instruments, silverSpot], recent: [], popular, query: "XAGUSD" }).matches, [silverSpot]);
   assert.deepEqual(searchShelfRows({ shelf: "all", instruments, recent: ["AAPLXUSD", "BTCUSD"], popular, query: "" }).recent.map(item => item.symbol), ["BTCUSD"]);
 });
 

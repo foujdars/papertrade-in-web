@@ -6,6 +6,7 @@ export type PricedLeg = { contract: StrategyContract; side: BasketSide; lots: nu
 
 export function legPrice(leg: BasketLeg, contract: StrategyContract, source: PremiumSource) {
   if (source === "manual") return leg.manual.trim() ? Number(leg.manual) : null;
+  if (source === "mark") return positiveQuote(contract.mark);
   return source === "last" ? contract.last : leg.side === "BUY" ? contract.ask : contract.bid;
 }
 
@@ -36,7 +37,7 @@ export function presetLegs(contracts: SpreadContract[], preset: BasketPreset, re
   } else {
     const listed = contracts.filter(item => positiveQuote(item.multiplier)).sort((a,b) => a.strike - b.strike);
     const spot = reference ?? listed[Math.floor(listed.length / 2)]?.strike;
-    const usable = (c: SpreadContract, side: BasketSide) => source === "manual" || (source === "last" ? c.last : side === "BUY" ? c.ask : c.bid) !== null;
+    const usable = (c: SpreadContract, side: BasketSide) => source === "manual" || (source === "mark" ? positiveQuote(c.mark) : source === "last" ? c.last : side === "BUY" ? c.ask : c.bid) !== null;
     for (const size of new Set(listed.map(c => c.multiplier))) {
       const same = listed.filter(c => c.multiplier === size);
       const calls = same.filter(c => c.kind === "CE"), puts = same.filter(c => c.kind === "PE");

@@ -4,6 +4,8 @@ import { Bell, AlertCircle, Eye, EyeOff, Clock3, Bitcoin, Landmark } from 'lucid
 import { isGlobalInstrumentKey } from '@/lib/global-markets';
 import { compareMarketInstruments } from '@/lib/market-directory';
 import { MarketDirectory } from './MarketDirectory';
+import { MetalSpotDialog } from './MetalSpotDialog';
+import { METAL_SPOT, isMetalSpotSymbol, type MetalSpotSymbol } from '@/lib/metal-spot';
 import { IndiaPulse, IndiaFlows } from "./IndiaPulse";
 import { HomeActivity, type HomeActivityData } from "./HomeActivity";
 import { HomeDerivatives } from "./HomeDerivatives";
@@ -67,6 +69,10 @@ export type HomeStockOption = {
   strikePrice?: number;
   optionType?: "CE" | "PE";
 };
+
+const metalSpotSearchOptions: HomeStockOption[] = Object.entries(METAL_SPOT).map(([symbol, name]) => ({
+  symbol, name, price: 0, changePercent: 0, categories: ["GLOBAL", "METAL"], instrumentKey: `TVC|${symbol}`,
+}));
 
 export type HomeCardPreferences = {
   market: boolean;
@@ -149,6 +155,7 @@ export function HomeWorkspace({
   const desktopScroll = useRef<HTMLDivElement>(null);
   const desktopTabs = [{ id: 'overview', label: 'Explore' }, { id: 'breadth', label: 'Breadth & sectors' }, ...(cards.market ? [{ id: 'derivatives', label: 'F&O insights' }] : []), { id: 'flows', label: 'Flows & deals' }];
   const chooseDesktopTab = (tab: string) => { setDesktopTab(tab); setSectorTick(0); desktopScroll.current?.scrollTo({ top: 0 }); };
+  const [metalSpot, setMetalSpot] = useState<MetalSpotSymbol>();
   const [preview, setPreview] = useState<HomeStockOption | null>(null);
   const [quotes, setQuotes] = useState<Record<string, HomeQuote | null>>({});
   const [loading, setLoading] = useState(false);
@@ -241,7 +248,8 @@ export function HomeWorkspace({
   const chooseSearch = (stock: HomeStockOption, chart = false) => {
     updatePreferences(rememberHomeSearch(preferences, stock.symbol));
     setSearch(''); setSearchFocused(false);
-    if (chart || isGlobalInstrumentKey(stock.instrumentKey)) onOpenStock(stock.symbol); else setPreview(stock);
+    if (isMetalSpotSymbol(stock.symbol) && stock.instrumentKey === `TVC|${stock.symbol}`) setMetalSpot(stock.symbol);
+    else if (chart || isGlobalInstrumentKey(stock.instrumentKey)) onOpenStock(stock.symbol); else setPreview(stock);
   };
   const deferReminder = (item: HomeAttention, reviewed: boolean) => {
     updatePreferences(deferHomeReminder(preferences, item, reviewed, Date.now()));
@@ -251,7 +259,7 @@ export function HomeWorkspace({
     const reminders = { ...preferences.reminders }; delete reminders[id];
     updatePreferences({ ...preferences, reminders });
   };
-  const shelfRows = useMemo(() => searchShelfRows({ shelf, instruments: stockOptions, recent: recentSymbols, popular, query: search }), [popular, recentSymbols, search, shelf, stockOptions]);
+  const shelfRows = useMemo(() => searchShelfRows({ shelf, instruments: [...stockOptions, ...metalSpotSearchOptions], recent: recentSymbols, popular, query: search }), [popular, recentSymbols, search, shelf, stockOptions]);
   const closeSearch = () => { setSearchFocused(false); setSearch(""); };
   useTransientBack(activeMarket !== "all", () => chooseMarket("all"));
   useTransientBack(searchFocused, closeSearch);
@@ -308,7 +316,7 @@ export function HomeWorkspace({
   const searchQuoteKeys = useMemo(() => {
     if (!searchFocused) return "";
     const rows = search.trim() ? shelfRows.matches.slice(0, 20) : shelf === "mcx" ? [...shelfRows.popular, ...shelfRows.recent] : shelfRows.recent.slice(0, 6);
-    return [...new Set(rows.map(stock => stock.instrumentKey).filter((key): key is string => Boolean(key)))].join(",");
+    return [...new Set(rows.map(stock => stock.instrumentKey).filter((key): key is string => Boolean(key) && !isGlobalInstrumentKey(key)))].join(",");
   }, [search, searchFocused, shelfRows, shelf]);
   useEffect(() => {
     if(!searchQuoteKeys)return;
@@ -502,6 +510,7 @@ export function HomeWorkspace({
         {activeMarket === 'india' && desktopTab === 'flows' && <BulkDeals onOpen={onOpenStock} />}
       </div>
 
+      {metalSpot && <MetalSpotDialog key={metalSpot} symbol={metalSpot} onClose={() => setMetalSpot(undefined)}/>}
       {preview && <div className="home-stock-preview-backdrop" role="presentation" onClick={() => setPreview(null)}>
         <section className="home-stock-preview" role="dialog" aria-modal="true" aria-label={`${preview.symbol} stock preview`} onClick={(event) => event.stopPropagation()}>
           <header><StockLogo symbol={preview.symbol} /><div><b>{preview.symbol}</b><small>{preview.name} · NSE</small></div><button onClick={() => setPreview(null)} aria-label="Close preview"><X size={18} /></button></header>

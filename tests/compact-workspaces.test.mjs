@@ -297,6 +297,10 @@ async function componentHarness(path, name, initialStates = []) {
     "./MarketDirectory": { MarketDirectory: () => null },
     "@/lib/delta-option-list": await import("../lib/delta-option-list.ts"),
     "./DeltaOptionList": { DeltaOptionList: () => null },
+    "./MetalSpotDialog": { MetalSpotDialog: () => null },
+    "./OptionStrategyButton": { OptionStrategyButton: () => null },
+    "@/lib/metal-spot": await import("../lib/metal-spot.ts"),
+    "@/lib/spread-chain-client": { BINANCE_SILVER_ROOT: "XAGUSDT" },
     "./HomeActivity": { HomeActivity: () => null },
     "./HomeDerivatives": { HomeDerivatives: () => null },
     "./DesktopMarketVisuals": { DesktopPriceLine: () => null, DesktopPercentGauge: () => null },
@@ -391,7 +395,14 @@ test("crypto directory shows only crypto and opens the original chart symbol", a
   assert.deepEqual(opened, ['BTCUSD']);
   const tabs = elements(view).find(node => node.props?.className === 'market-directory-tabs');
   assert.match(viewText(tabs), /Crypto.*Options/);
-  assert.doesNotMatch(viewText(tabs), /US markets|Commodities/);
+  assert.doesNotMatch(viewText(tabs), /US markets/);
+  const metalsTab = elements(tabs).find(node => node.type === 'button' && /Gold & silver/.test(viewText(node)));
+  metalsTab.props.onClick();
+  const metals = harness.render(props);
+  assert.match(viewText(metals), /XAUUSD/);
+  assert.match(viewText(metals), /XAGUSD/);
+  assert.match(viewText(metals), /XAUTUSD/);
+  assert.doesNotMatch(viewText(metals), /AAPLXUSD/);
 });
 
 test("index row keyboard navigation does not swallow the watchlist-star action", async () => {

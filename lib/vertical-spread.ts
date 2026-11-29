@@ -1,3 +1,14 @@
+export type OptionQuoteCurrency = "INR" | "USD" | "USDT";
+
+export function optionMoneyFormatter(currency: OptionQuoteCurrency) {
+  const locale = currency === "INR" ? "en-IN" : "en-US";
+  if (currency === "USDT") {
+    const digits = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 });
+    return { format: (value: number) => `${digits.format(value)} USDT` };
+  }
+  return new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: currency === "USD" ? 6 : 2 });
+}
+
 export type OptionKind = "CE" | "PE";
 export type Greek = "delta" | "gamma" | "theta" | "vega";
 export type ChainGreeks = Partial<Record<Greek, number | null>>;
@@ -38,7 +49,7 @@ export const SPREADS = {
 } as const;
 
 export type SpreadId = keyof typeof SPREADS;
-export type PremiumSource = "market" | "last" | "manual";
+export type PremiumSource = "market" | "last" | "mark" | "manual";
 
 export function finiteQuote(value: unknown): number | null {
   if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
@@ -117,7 +128,7 @@ export function initialStrikes(contracts: SpreadContract[], id: SpreadId, refere
   const side = contracts.filter(contract => contract.kind === preset.kind).sort((a, b) => a.strike - b.strike);
   const pivot = reference ?? side[Math.floor(side.length / 2)]?.strike ?? 0;
   const candidates = side.slice().sort((a, b) => Math.abs(a.strike - pivot) - Math.abs(b.strike - pivot));
-  const getPremium = (contract: SpreadContract, role: "bid" | "ask") => source === "market" ? contract[role] : contract.last;
+  const getPremium = (contract: SpreadContract, role: "bid" | "ask") => source === "market" ? contract[role] : source === "mark" ? positiveQuote(contract.mark) : contract.last;
   let fallback: { buy: string; sell: string } | undefined;
 
   for (const buy of candidates) {

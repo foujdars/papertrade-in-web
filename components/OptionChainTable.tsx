@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { CandlestickChart } from "lucide-react";
-import type { SpreadContract } from "@/lib/vertical-spread";
+import type { OptionQuoteCurrency, SpreadContract } from "@/lib/vertical-spread";
 import type { BasketLeg, BasketSide } from "@/lib/option-basket";
 
 export function OptionChainTable({ contracts, reference, currency, onSide, onChart, selected, legs, allowUnquoted = false, focusAtm = false, focusStrike, atmJump = 0, detail }: {
-  contracts: SpreadContract[]; reference: number | null; currency: "INR" | "USD";
+  contracts: SpreadContract[]; reference: number | null; currency: OptionQuoteCurrency;
   onSide: (contract: SpreadContract, side: BasketSide) => void;
   onChart?: (contract: SpreadContract) => void;
   selected?: string; legs?: BasketLeg[]; allowUnquoted?: boolean; focusAtm?: boolean; focusStrike?: number; atmJump?: number;
@@ -43,7 +43,7 @@ export function OptionChainTable({ contracts, reference, currency, onSide, onCha
     positioned.current = { series, focusStrike, atmJump };
   }, [series, focusAtm, focusStrike, atmStrike, atmJump]);
   const priceFormat = useMemo(() => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
-    maximumFractionDigits: currency === "USD" ? 6 : 2,
+    maximumFractionDigits: currency === "INR" ? 2 : 6,
   }), [currency]);
   const compact = useMemo(() => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }), []);
   const quoteFormat = useMemo(() => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {maximumFractionDigits:2}), [currency]);
@@ -56,7 +56,7 @@ export function OptionChainTable({ contracts, reference, currency, onSide, onCha
       <span>{contract.greeks?.delta?.toFixed(2) ?? "—"}</span><span>{contract.iv == null ? "—" : (100*contract.iv).toFixed(1) + "%"}</span>
       <span title={contract.oi?.toLocaleString()}>{contract.oi == null ? "—" : compact.format(contract.oi)}</span></div>;
     return <div className="chain-contract" data-current={selected === contract.id} data-kind={contract.kind}>
-      {detail && <div className="desk-mark"><b>{fmt(currency === "USD" ? contract.mark : contract.last)}</b><small>{contract.iv == null ? "—" : (100*contract.iv).toFixed(1) + "%"}</small></div>}
+      {detail && <div className="desk-mark"><b>{fmt(currency === "INR" ? contract.last : contract.mark)}</b><small>{contract.iv == null ? "—" : (100*contract.iv).toFixed(1) + "%"}</small></div>}
       <div className="chain-quotes">{(["BUY", "SELL"] as const).map(side => {
         const price = side === "BUY" ? contract.ask : contract.bid;
         const label = side === "BUY" ? "Buy" : "Sell";
@@ -74,7 +74,7 @@ export function OptionChainTable({ contracts, reference, currency, onSide, onCha
   }
   const headers = (kind: "CE" | "PE") => <>{kind === "CE" ? "Calls" : "Puts"}{detail === "metrics" ?
     <small className="desk-chain-metrics"><span>Delta</span><span>IV</span><span>OI</span></small> :
-    detail ? <small className="desk-book-head" data-kind={kind}><span>Buy / Ask</span><span>Sell / Bid</span><span>{currency === "USD" ? "Mark" : "LTP"} / IV</span></small> :
+    detail ? <small className="desk-book-head" data-kind={kind}><span>Buy / Ask</span><span>Sell / Bid</span><span>{currency === "INR" ? "LTP" : "Mark"} / IV</span></small> :
     <small>Buy ask · Sell bid</small>}</>;
   return <div className="chain-grid-scroll" ref={scroll} tabIndex={0} role="region" aria-label="Option chain prices" data-detail={detail}>
     <table className="chain-grid"><colgroup><col/><col className="chain-strike-col"/><col/></colgroup>

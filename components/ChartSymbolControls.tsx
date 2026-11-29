@@ -33,7 +33,7 @@ export function ChartSymbolControls({ instrument, venue, desktop = false, expand
     {instrument.assetType === 'OPTION' && <OptionStrategyButton key={instrument.instrumentKey} option={instrument} />}
     <button type="button" className={`chart-style-link ${styled ? 'active' : ''}`} onClick={onStyle} aria-label="Chart type" title="Chart type"><CandlestickChart size={desktop ? 17 : 18}/></button>
     {expanded && <div className={`trade-symbol-menu${desktop ? ' desktop-symbol-menu' : ''}`}>
-      <label><Search size={16}/><input value={query} onChange={event => onQuery(event.target.value)} placeholder="Search stocks, BTC, gold or Brent"/></label>
+      <label><Search size={16}/><input value={query} onChange={event => onQuery(event.target.value)} placeholder="Search stocks, BTC, gold or silver"/></label>
       <div>{matches.map(item => <button key={item.symbol} onClick={() => onChoose(item)}><span className="stock-identity"><StockLogo {...item} size={32}/><span><b>{item.symbol}</b><small>{item.name}</small></span></span><em>{venueLabel(item)}</em></button>)}{!matches.length && <p>No matching symbol.</p>}</div>
     </div>}
   </>;

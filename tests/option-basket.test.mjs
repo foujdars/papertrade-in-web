@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { basketPayoff, legGreek, presetLegs, priceBasket, selectBasketLeg, targetPayoff } from "../lib/option-basket.ts";
+import { basketPayoff, legGreek, legPrice, presetLegs, priceBasket, selectBasketLeg, targetPayoff } from "../lib/option-basket.ts";
 import { optionBuilderContext } from "../lib/option-builder-context.ts";
 import { calculateSpread, SPREADS } from "../lib/vertical-spread.ts";
 import { fillIndianBasket, fillDeltaBasket } from "../lib/option-basket-orders.ts";
@@ -43,6 +43,8 @@ test("one set of enabled, scaled lots drives the review and the payoff", () => {
   assert.equal(priced[0].lots,6);
   assert.equal(basketPayoff(priced).payoff(87),150);
   assert.throws(()=>priceBasket(rows,contracts,"market",0));
+  assert.equal(legPrice(rows[0], { ...future, mark: 94 }, "mark"), 94);
+  assert.equal(legPrice(rows[0], future, "mark"), null);
   assert.throws(()=>priceBasket([{...rows[0],lots:"0.5"}],contracts,"market",2));
   assert.throws(()=>basketPayoff(priceBasket(rows,contracts,"market",100000)));
 });
