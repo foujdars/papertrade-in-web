@@ -75,7 +75,7 @@ import { fillDeltaBasket, fillIndianBasket, type DeltaBasketSnapshot, type India
 import { optionPnl, freshOptionQuote, moveOptionChartLevel, closeOption } from '@/lib/global-option-orders';
 import { positionPnl, freshPerpQuote, closePerp } from '@/lib/global-markets';
 import { globalChartLevels, moveGlobalChartLevel } from '@/lib/global-chart-risk';
-import { compareMarketInstruments } from '@/lib/market-directory';
+import { compareMarketInstruments, isSupportedMarketInstrument } from '@/lib/market-directory';
 import { triggerValue } from '@/lib/global-order-engine';
 import { formatUsd } from '@/lib/global-order-engine';
 import { availablePerpCash } from '@/lib/global-markets';
@@ -853,6 +853,9 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       const normalizedQuerySymbol = typeof querySymbol === "string" && /^[A-Z0-9&.-]{1,40}$/i.test(querySymbol.trim())
         ? querySymbol.trim().toUpperCase()
         : undefined;
+      if (savedChart.instrument?.instrumentKey && !isSupportedMarketInstrument(savedChart.instrument)) {
+        savedChart = { timeframe: savedChart.timeframe };
+      }
       const savedSymbol = typeof savedChart.symbol === "string" ? savedChart.symbol.toUpperCase() : undefined;
       const queryTimeframe = params.get("timeframe");
       const requestedSymbol = normalizedQuerySymbol ?? savedSymbol;
@@ -969,7 +972,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     const restorePreviousChart = (event: PopStateEvent) => {
       if (hasTransientBackLayer() || event.defaultPrevented) return;
       const snapshot = event.state?.papertradeChart as ChartHistorySnapshot | undefined;
-      if (!snapshot?.instrument?.instrumentKey) return;
+      if (!snapshot?.instrument?.instrumentKey || !isSupportedMarketInstrument(snapshot.instrument)) return;
       setHomeOpen(false); setFundamentalsOpen(false);
       setHoldingsOpen(false); setOrdersOpen(false); setMarketsOpen(false); setPnlOpen(false);
       setSelected(snapshot.instrument);
@@ -1090,7 +1093,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         const payload = await response.json() as { ok?: boolean; instruments?: Instrument[] };
         if (!response.ok || !payload.ok || !Array.isArray(payload.instruments)) throw new Error("Delta futures catalogue unavailable.");
         setFuturesFeed(old => ({ ...old, global: "" }));
-        const merged = [...new Map([...GLOBAL_CHART_INSTRUMENTS, ...payload.instruments].map(item => [item.instrumentKey, item])).values()];
+        const merged = [...new Map([...GLOBAL_CHART_INSTRUMENTS, ...payload.instruments.filter(isSupportedMarketInstrument)].map(item => [item.instrumentKey, item])).values()];
         setGlobalInstruments(merged);
         const pending = pendingChartRestoreRef.current;
         if (pending) {
@@ -2549,7 +2552,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   async function processOptionBasket(order: BasketOrder, action: "review" | "place"): Promise<number> {
     const owner = walletOwner;
     if (!order.legs.length) throw new Error("Select at least one contract.");
-    if (order.market === "crypto" || order.market === "tokens") {
+    if (order.market === "crypto") {
       const entries = await Promise.all(order.legs.map(async ({contract}) => {
         const resp = await fetch("/api/global-markets?" + new URLSearchParams({symbol:contract.id}), {cache:"no-store",signal:AbortSignal.timeout(12_000)});
         const data = await resp.json();
@@ -2976,7 +2979,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   }
 
   function fillPriceOrder(task: PriceTask, executionPrice: number): string | null {
-    if (isGlobalInstrumentKey(task.instrument.instrumentKey)) return "Use the Global USD order ticket for this instrument.";
+    if (isGlobalInstrumentKey(task.instrument.instrumentKey)) return "Use the Crypto order ticket for this instrument.";
     if (!paperDataReady) return "Paper account is not ready. Please queue the order again.";
     const invalid = priceTaskError(task);
     if (invalid) return invalid;
@@ -3011,7 +3014,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   }
 
   function validateQueuedPriceOrder(task: PriceTask): string | null {
-    if (isGlobalInstrumentKey(task.instrument.instrumentKey)) return "Use the Global USD order ticket for this instrument.";
+    if (isGlobalInstrumentKey(task.instrument.instrumentKey)) return "Use the Crypto order ticket for this instrument.";
     if (task.instrument.assetType === "FUTURE" && !isListedFuture(task.instrument, indiaDateKey(new Date()), Date.now())) return "Choose an active futures contract with a verified lot size.";
     if (!paperDataReady) return "Please wait for your paper account to load.";
     const position = calculatePosition(orders, task.instrument.symbol, task.price, task.product);
@@ -3180,7 +3183,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
             <div className="trade-identity-cluster">
               <div className="trade-context-line">
                 <span className={`trade-feed-chip ${selectedQuoteIsFresh && selectedMarketOrdersAllowed ? "live" : "waiting"}`} title={referenceKey ? activeReference?.source : selectedDeltaChartSymbol ? "Delta Exchange India market data" : selectedSessionStatus.message}><i />{selectedIsWatchOnly ? "WATCH" : !selectedMarketOrdersAllowed && !selectedDeltaChartSymbol ? "CLOSED" : selectedQuoteIsFresh ? "LIVE" : "SYNCING"}</span>
-                <span>{selectedVenueLabel === "NSE" || selectedVenueLabel === "MCX" ? "Paper practice" : referenceKey ? "Market data · USD" : "Global practice"}</span>
+                <span>{selectedVenueLabel === "NSE" || selectedVenueLabel === "MCX" ? "Paper practice" : referenceKey ? "Market data · USD" : "Crypto practice"}</span>
               </div>
               <div ref={tradeSymbolPickerRef} className="instrument-title trade-symbol-picker">
                 <ChartSymbolControls {...chartSymbolControlProps}/>
@@ -3308,7 +3311,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
             <div className="chart-trade-meta">
             <button className={`chart-footer-pnl ${(selectedDeltaChartSymbol ? globalOpenPnl : totalOpenPnl) >= 0 ? "positive" : "negative"}`} aria-label="Open positions profit and loss" onClick={openChartPositions}>{selectedDeltaChartSymbol ? formatUsd(globalOpenPnl) : `${totalOpenPnl >= 0 ? "+" : ""}${formatInr(totalOpenPnl)}`}</button>
             <button className="chart-positions-trigger" onClick={openChartPositions}>
-              <span>{selectedDeltaChartSymbol ? "Global · USD" : selected.assetType === "OPTION" ? "F&O" : "Stocks"} <ChevronDown size={14} /></span>
+              <span>{selectedDeltaChartSymbol ? "Crypto · USD" : selected.assetType === "OPTION" ? "F&O" : "Stocks"} <ChevronDown size={14} /></span>
             </button>
             <div className="chart-price-actions-slot" ref={setPriceActionsHost} />
             </div>
@@ -3719,7 +3722,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
                     {session && <span>{session.ids.length} {session.ids.length === 1 ? "exit" : "exits"} · {(pnlScope.asset === "global" ? formatUsd : formatInr)(session.net)}</span>}</header>}
                   <LongPressTradeRow onLongPress={() => { if (!selectedTradeIds.includes(trade.id)) toggleTradeSelection(trade.id); setPnlTradeMenuId(null); }} key={`${trade.id}-${trade.symbol}`} className={`pnl-trade-row ${menuOpen ? "selected" : ""} ${selectingTrades && selectedTradeIds.includes(trade.id) ? "batch-selected" : ""}`} role={selectingTrades ? "checkbox" : "button"} tabIndex={0} aria-checked={selectingTrades ? selectedTradeIds.includes(trade.id) : undefined} aria-label={selectingTrades ? `Select ${trade.symbol} trade, ${trade.quantity} units, ${trade.closedAt ? new Date(trade.closedAt).toLocaleString("en-IN") : "legacy"}, ${tradeMoney(trade.netPnl)}` : `Open ${trade.symbol} entry and exit trade chart`} aria-expanded={selectingTrades ? undefined : menuOpen} onClick={() => selectingTrades ? toggleTradeSelection(trade.id) : setPnlTradeMenuId(menuOpen ? null : trade.id)} onKeyDown={(event) => { if (event.target !== event.currentTarget) return; if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (selectingTrades) toggleTradeSelection(trade.id); else setPnlTradeMenuId(menuOpen ? null : trade.id); } }}>
                     {selectingTrades ? <span className={`trade-selection-check ${selectedTradeIds.includes(trade.id) ? "checked" : ""}`} aria-hidden="true">{selectedTradeIds.includes(trade.id) && <Check size={17} strokeWidth={3} />}</span> : <span className={outcome === "profit" ? "win" : outcome === "loss" ? "loss" : "flat"}>{outcome === "profit" ? "WIN" : outcome === "loss" ? "LOSS" : "FLAT"}</span>}
-                    <button type="button" className="stock-identity pnl-stock-chart-link" aria-label={selectingTrades ? `Select ${trade.symbol} trade` : `Open ${trade.symbol} price chart`} title={selectingTrades ? undefined : `Open ${trade.symbol} price chart`} onClick={event => { event.stopPropagation(); if (selectingTrades) toggleTradeSelection(trade.id); else if (sourceOrders[0]) openPaperOrderChart(sourceOrders[0]); else openPositionChart(trade.symbol); }}><StockLogo symbol={trade.symbol} instrumentKey={sourceOrders[0]?.instrumentKey} underlyingKey={sourceOrders[0]?.underlyingKey} assetType={sourceOrders[0]?.assetType} size={36}/><span><b>{trade.symbol}<ChevronRight size={15} aria-hidden="true"/></b><small>{globalTrade ? "Global · USD" : "Indian · INR"} · {trade.product === "INTRADAY" ? "Intraday" : "Carry"}</small></span></button>
+                    <button type="button" className="stock-identity pnl-stock-chart-link" aria-label={selectingTrades ? `Select ${trade.symbol} trade` : `Open ${trade.symbol} price chart`} title={selectingTrades ? undefined : `Open ${trade.symbol} price chart`} onClick={event => { event.stopPropagation(); if (selectingTrades) toggleTradeSelection(trade.id); else if (sourceOrders[0]) openPaperOrderChart(sourceOrders[0]); else openPositionChart(trade.symbol); }}><StockLogo symbol={trade.symbol} instrumentKey={sourceOrders[0]?.instrumentKey} underlyingKey={sourceOrders[0]?.underlyingKey} assetType={sourceOrders[0]?.assetType} size={36}/><span><b>{trade.symbol}<ChevronRight size={15} aria-hidden="true"/></b><small>{globalTrade ? "USD wallet" : "Indian · INR"} · {trade.product === "INTRADAY" ? "Intraday" : "Carry"}</small></span></button>
                     <TradeExecutionSummary trade={trade} exitOrder={paperOrdersById.get(trade.id)} currency={globalTrade ? "USD" : "INR"} status={paperOrdersById.get(trade.id) ? paperOrderStatusLabel(paperOrdersById.get(trade.id)!) : "Complete"} />
                     {menuOpen && <TradeReviewDialog symbol={trade.symbol} theme={theme} onClose={() => setPnlTradeMenuId(null)}>
                     <div className="pnl-review-executions"><span>Entry: {trade.openedAt ? new Date(trade.openedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Time unavailable"}</span><span>Exit: {trade.closedAt ? new Date(trade.closedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Time unavailable"}</span><span>Fees: {tradeMoney(trade.charges)} · included in net P&amp;L</span></div>
@@ -3766,9 +3769,9 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       {fundsOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={() => setFundsOpen(false)}>
           <section className="modal funds-modal" role="dialog" aria-modal="true" aria-label="Add virtual money" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="modal-head"><div><span className="eyebrow">{fundsCurrency === 'USD' ? 'Global markets · USD' : 'Indian markets · INR'}</span><h2>Add practice cash</h2></div><button className="icon-button" onClick={() => setFundsOpen(false)} aria-label="Close virtual funds"><X size={20} /></button></div>
-            <div className="funds-wallet-switch" role="group" aria-label="Choose practice wallet"><button className={fundsCurrency === 'INR' ? 'active' : ''} aria-pressed={fundsCurrency === 'INR'} onClick={() => { setFundsCurrency('INR'); setFundsInput(''); }}>🇮🇳 India · ₹</button><button className={fundsCurrency === 'USD' ? 'active' : ''} aria-pressed={fundsCurrency === 'USD'} onClick={() => { setFundsCurrency('USD'); setFundsInput(''); }}>🌐 Global · $</button></div>
-            <div className="virtual-balance-card"><span>{fundsCurrency === 'USD' ? 'Global dollar wallet' : 'Indian rupee wallet'}</span><b>{fundsCurrency === 'USD' ? globalTrading.account ? formatUsd(globalTrading.account.wallet) : 'Loading…' : formatInr(balance)}</b><small>Balances stay separate. Adding cash here never changes the other wallet.</small></div>
+            <div className="modal-head"><div><span className="eyebrow">{fundsCurrency === 'USD' ? 'Crypto · USD' : 'Indian markets · INR'}</span><h2>Add practice cash</h2></div><button className="icon-button" onClick={() => setFundsOpen(false)} aria-label="Close virtual funds"><X size={20} /></button></div>
+            <div className="funds-wallet-switch" role="group" aria-label="Choose practice wallet"><button className={fundsCurrency === 'INR' ? 'active' : ''} aria-pressed={fundsCurrency === 'INR'} onClick={() => { setFundsCurrency('INR'); setFundsInput(''); }}>🇮🇳 India · ₹</button><button className={fundsCurrency === 'USD' ? 'active' : ''} aria-pressed={fundsCurrency === 'USD'} onClick={() => { setFundsCurrency('USD'); setFundsInput(''); }}>Crypto · $</button></div>
+            <div className="virtual-balance-card"><span>{fundsCurrency === 'USD' ? 'Crypto dollar wallet' : 'Indian rupee wallet'}</span><b>{fundsCurrency === 'USD' ? globalTrading.account ? formatUsd(globalTrading.account.wallet) : 'Loading…' : formatInr(balance)}</b><small>Balances stay separate. Adding cash here never changes the other wallet.</small></div>
             <label className="funds-input-label">Amount to add ({fundsCurrency === 'USD' ? '$' : '₹'})<input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="Enter any positive amount" value={fundsInput} onChange={(event) => setFundsInput(event.target.value)} /></label>
             <div className="funds-shortcuts">{(fundsCurrency === 'USD' ? [[100, '$100'], [1000, '$1,000'], [10000, '$10,000']] : [[1000, '₹1,000'], [10000, '₹10,000'], [100000, '₹1 lakh']]).map(([amount, label]) => <button key={label} onClick={() => setFundsInput(String(amount))}>{label}</button>)}</div>
             <button className="primary-button" disabled={globalTrading.busy || (fundsCurrency === 'USD' && !globalTrading.account)} onClick={() => void addVirtualFunds()}>{globalTrading.busy ? 'SAVING…' : `ADD ${fundsCurrency === 'USD' ? 'DOLLARS' : 'RUPEES'}`}</button>

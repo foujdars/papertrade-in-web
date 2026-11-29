@@ -3,7 +3,6 @@ import { alertTime, shadeChoice, type PushNotice } from "./notification-policy.t
 export const EMA21_DEFAULT_MARKETS = [
   { symbol: "BTCUSD", label: "BTC" },
   { symbol: "ETHUSD", label: "ETH" },
-  { symbol: "XAUTUSD", label: "Gold" },
 ] as const;
 
 export type Ema21DefaultFrame = "5m" | "15m";

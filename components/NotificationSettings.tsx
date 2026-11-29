@@ -40,7 +40,7 @@ export function NotificationSettings() {
     {deliveryStatus && <p role="status">{deliveryStatus}</p>}
     <label><span><b>Analysis updates</b><small>Get notified when fresh stock research data is available</small></span>
       <input type="checkbox" role="switch" aria-label="Analysis updates" checked={preferences.analysis} onChange={event => change("analysis", event.target.checked)} /></label>
-    <label><span><b>EMA 21 alerts</b><small>BTC, ETH and Gold · 5m / 15m breakout signals</small></span>
+    <label><span><b>EMA 21 alerts</b><small>BTC and ETH · 5m / 15m breakout signals</small></span>
       <input type="checkbox" role="switch" aria-label="EMA 21 alerts" checked={preferences.ema21} onChange={event => change("ema21", event.target.checked)} /></label>
     <label><span><b>EMA 5 alerts</b><small>BTC · 5m / 15m reversal signals</small></span>
       <input type="checkbox" role="switch" aria-label="EMA 5 alerts" checked={preferences.ema5} onChange={event => change("ema5", event.target.checked)} /></label>

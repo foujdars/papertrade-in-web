@@ -148,9 +148,9 @@ test('one unavailable category is reported as partial rather than an apparently 
   assert.equal(snapshot.lists.gainers.length, 1);
 });
 
-test('US and crypto search changes also use a coherent daily baseline and reject null quotes', () => {
-  const data = [{ d: ['NVDA', 109, 17, 1000, 'NVIDIA', 9] }, { d: ['BAD', null, 17, 100, 'Invalid', 9] }];
-  const rows = boardQuotes({ data }, 'us');
+test('Crypto search changes use a coherent daily baseline and reject null quotes', () => {
+  const data = [{ d: ['BTCUSDT', 109, 17, 1000, 'Bitcoin', 9] }, { d: ['ETHUSDT', null, 17, 100, 'Invalid', 9] }];
+  const rows = boardQuotes({ data });
   assert.equal(rows.length, 1);
   assert.equal(rows[0].change, 9);
   assert.equal(rows[0].delayed, true);
@@ -188,7 +188,7 @@ test('AKIKO SME mapping and 09:34 IST regression replace the opening +17.93% quo
     if (String(url).includes('/india/')) return Response.json({ data: [scannerRow('AKIKO',incident.openingTrade.price,incident.openingTrade.price-incident.previousClose)] });
     const body = JSON.parse(options.body);
     assert.ok(body.columns.includes('change_abs'));
-    return Response.json({ data: [{ d: [String(url).includes('/crypto/') ? 'BTCUSDT' : 'NVDA', 109, 17, 1000, 'Example', 9] }] });
+    return Response.json({ data: [{ d: ['BTCUSDT', 109, 17, 1000, 'Example', 9] }] });
   });
   const api = await routes();
   const response = await api.movers(new Request('https://papertrade.test/api/market/movers?summary=1'));
@@ -201,9 +201,9 @@ test('AKIKO SME mapping and 09:34 IST regression replace the opening +17.93% quo
   const search = await searchResponse.json();
   assert.deepEqual(search.in.gainers, movers.lists.gainers);
   assert.equal(brokerCalls, 1);
-  assert.equal(scannerCalls, 5);
+  assert.equal(scannerCalls, 4);
   assert.equal(searchResponse.headers.get('cache-control'), 'no-store');
-  assert.equal(search.metadata.us.status, 'delayed');
+  assert.equal(search.metadata.crypto.status, 'delayed');
 });
 
 test('both routes report unavailable upstreams without caching a fresh empty result', async t => {
@@ -221,7 +221,7 @@ test('both routes report unavailable upstreams without caching a fresh empty res
   assert.equal(unavailable.fetchedAt, null);
   const search = await api.search();
   assert.equal(search.status, 503);
-  assert.equal((await search.json()).metadata.us.status, 'unavailable');
+  assert.equal((await search.json()).metadata.crypto.status, 'unavailable');
   failed = false;
   const recovered = await (await api.movers(request)).json();
   assert.equal(recovered.ok, true);

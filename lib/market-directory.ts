@@ -1,6 +1,7 @@
 /** Discovery order is editorial (familiar names first), not a live market-cap ranking. */
-import { isGlobalReferenceKey } from "./global-reference.ts";
+import { globalReferenceInstrument, isGlobalReferenceKey } from "./global-reference.ts";
 import { compareCommodityPriority } from "./commodity-discovery.ts";
+import { isKnownNonCryptoDeltaSymbol } from "./global-contracts.ts";
 export type MarketGroup = "india" | "us" | "crypto" | "commodities";
 export type DirectoryInstrument = { symbol: string; name: string; instrumentKey?: string; categories: string[]; assetType?: string };
 const leaders: Record<MarketGroup, string[]> = {
@@ -10,12 +11,20 @@ const leaders: Record<MarketGroup, string[]> = {
   commodities: ["XAUT", "PAXG", "SLVON", "BRENT", "UKOIL", "USOIL", "WTI", "XAG", "COPPER"],
 };
 export function marketGroup(item: DirectoryInstrument): MarketGroup {
-  const tags = item.categories.map(tag => tag.toUpperCase());
+  const tags = (item.categories ?? []).map(tag => tag.toUpperCase());
   if (!item.instrumentKey?.startsWith("DELTA|") && !item.instrumentKey?.startsWith("TVC|") && !tags.includes("GLOBAL")) return "india";
   if (tags.some(tag => ["METAL", "GOLD", "ENERGY", "COMMODITY", "COMMODITIES"].includes(tag)) || /^(XAUT|PAXG|SLVON|BRENT|UKOIL|USOIL|XAG)(USD)?$/.test(item.symbol)) return "commodities";
   if (tags.includes("US_MARKET")) return "us";
   return "crypto";
 }
+export function isSupportedMarketInstrument(item: DirectoryInstrument): boolean {
+  const key = item.instrumentKey ?? "";
+  if (isGlobalReferenceKey(key)) return Boolean(globalReferenceInstrument(key.slice(4)));
+  if (key.startsWith("TVC|")) return false;
+  const group = marketGroup(item);
+  return group === "india" || (group === "crypto" && key.startsWith("DELTA|") && !isKnownNonCryptoDeltaSymbol(key.slice(6)));
+}
+
 export function marketTicker(item: DirectoryInstrument): string {
   const group = marketGroup(item);
   if (item.assetType === "OPTION" || isGlobalReferenceKey(item.instrumentKey)) return item.symbol;

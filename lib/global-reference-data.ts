@@ -38,51 +38,6 @@ function windowStart(plan: Plan, frame: string, seconds: number, limit: number) 
   return Math.max(plan.start, candleBucket(plan.end - limit * seconds, frame));
 }
 
-const equityFrames: Record<string, string> = {
-  "1m": "1Min", "2m": "2Min", "3m": "3Min", "5m": "5Min", "10m": "10Min", "15m": "15Min", "30m": "30Min",
-  "1H": "1Hour", "2H": "2Hour", "3H": "3Hour", "4H": "4Hour", "1D": "1Day", "1W": "1Week", "1M": "1Month",
-};
-const alpaca: Provider = {
-  name: "Alpaca · IEX",
-  async load(symbol, frame, plan, now) {
-    const key = process.env.ALPACA_DATA_KEY_ID, secret = process.env.ALPACA_DATA_SECRET_KEY;
-    if (!key || !secret) throw new Error("Alpaca data credentials are missing.");
-    const body = await json(urlWithParams(`https://data.alpaca.markets/v2/stocks/${symbol}/bars`, {
-      timeframe: equityFrames[frame], start: iso(plan.start), end: iso(Math.min(plan.end, now)),
-      limit: "10000", adjustment: "raw", feed: "iex",
-    }), { "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret });
-    if (!Array.isArray(body.bars) || body.next_page_token) throw new Error("Alpaca history is incomplete.");
-    return { start: plan.start, rows: body.bars.map((r: { t: string; o: number; h: number; l: number; c: number; v: number }) => {
-      const t = frame === "1D" || frame === "1W" || frame === "1M" ? r.t.slice(0, 10) : r.t;
-      return bar(parseTime(t), r.o, r.h, r.l, r.c, r.v);
-    }) };
-  },
-};
-
-const twelveFrames: Record<string, string> = {
-  "1m": "1min", "5m": "5min", "15m": "15min", "30m": "30min",
-  "1H": "1h", "2H": "2h", "4H": "4h", "1D": "1day", "1W": "1week", "1M": "1month",
-};
-const twelve: Provider = {
-  name: "Twelve Data",
-  async load(symbol, frame, plan, now) {
-    const key = process.env.TWELVE_DATA_API_KEY;
-    if (!key) throw new Error("Twelve Data credentials are missing.");
-    const base = twelveFrames[frame] ? frame : frame === "10m" ? "5m" : frame === "3H" ? "1H" : "1m";
-    const start = windowStart(plan, frame, CHART_INTERVAL_SECONDS[base], 4900);
-    const dateTime = (epoch: number) => iso(epoch).slice(0, 19).replace("T", " ");
-    const body = await json(urlWithParams("https://api.twelvedata.com/time_series", {
-      symbol: symbol === "XAUUSD" ? "XAU/USD" : symbol, interval: twelveFrames[base],
-      timezone: "UTC", start_date: dateTime(start), end_date: dateTime(Math.min(now, plan.end)),
-      outputsize: "5000", order: "ASC",
-    }), { Authorization: `apikey ${key}` });
-    if (!Array.isArray(body.values) || body.meta?.currency && body.meta.currency !== "USD") throw new Error("Twelve Data history is unavailable.");
-    const candles = body.values.map((r: { datetime: string; open: string; high: string; low: string; close: string; volume?: string }) =>
-      bar(parseTime(r.datetime.length === 10 ? r.datetime : r.datetime.replace(" ", "T") + "Z"), r.open, r.high, r.low, r.close, r.volume));
-    return { start, rows: base === frame ? candles : aggregateChartCandles(candles.filter(validBar), frame) };
-  },
-};
-
 const coinbase: Provider = {
   name: "Coinbase Exchange",
   async load(symbol, frame, plan, now) {
@@ -122,32 +77,9 @@ const kraken: Provider = {
   },
 };
 
-const oandaFrames: Record<string, string> = {
-  "1m": "M1", "2m": "M2", "5m": "M5", "10m": "M10", "15m": "M15", "30m": "M30",
-  "1H": "H1", "2H": "H2", "3H": "H3", "4H": "H4", "1D": "D", "1W": "W", "1M": "M",
-};
-const oanda: Provider = {
-  name: "OANDA · midpoint",
-  async load(_symbol, frame, plan, now) {
-    const token = process.env.OANDA_DATA_TOKEN;
-    if (!token) throw new Error("OANDA data credentials are missing.");
-    const base = oandaFrames[frame] ? frame : "1m";
-    const start = windowStart(plan, frame, CHART_INTERVAL_SECONDS[base], 4800);
-    const body = await json(urlWithParams("https://api-fxpractice.oanda.com/v3/instruments/XAU_USD/candles", {
-      granularity: oandaFrames[base], price: "M", from: iso(start), to: iso(Math.min(now, plan.end)),
-      alignmentTimezone: "UTC", dailyAlignment: "0", weeklyAlignment: "Monday",
-    }), { Authorization: `Bearer ${token}` });
-    if (!Array.isArray(body.candles)) throw new Error("OANDA history is unavailable.");
-    const candles = body.candles.map((r: { time: string; mid: { o: string; h: string; l: string; c: string } }) =>
-      bar(parseTime(r.time), r.mid.o, r.mid.h, r.mid.l, r.mid.c));
-    return { start, rows: base === frame ? candles : aggregateChartCandles(candles.filter(validBar), frame) };
-  },
-};
-
 export function referenceHistoryPlan(timeframe: string, params: URLSearchParams, now: number) {
   if (!Object.hasOwn(CHART_INTERVAL_SECONDS, timeframe)) throw new Error("Unsupported timeframe.");
   const plan = deltaHistoryPlan(timeframe, params, now * 1000);
-  // Keep enough bars across stock market weekends and overnight closures while bounding provider work.
   if (!params.has("date") && !params.has("years") && CHART_INTERVAL_SECONDS[timeframe] < DAY) {
     const lookback = Math.max(5 * DAY, CHART_INTERVAL_SECONDS[timeframe] * DEFAULT_CANDLE_COUNT);
     return { ...plan, start: candleBucket(Math.max(0, plan.end - lookback), timeframe) };
@@ -156,10 +88,8 @@ export function referenceHistoryPlan(timeframe: string, params: URLSearchParams,
 }
 
 export async function referenceCandles(symbol: string, timeframe: string, plan: Plan, now: number): Promise<Result> {
-  const instrument = globalReferenceInstrument(symbol);
-  if (!instrument) throw new Error("Unsupported reference instrument.");
-  const isCrypto = instrument.categories.includes("CRYPTO");
-  const providers = isCrypto ? [coinbase, kraken] : symbol === "XAUUSD" ? [twelve, oanda] : [alpaca, twelve];
+  if (!globalReferenceInstrument(symbol)) throw new Error("Unsupported reference instrument.");
+  const providers = [coinbase, kraken];
   const frame = timeframe === "1Y" ? "1M" : timeframe;
   // Weekly and monthly APIs can normalize sessions differently. Build weekly candles from daily bars consistently.
   const providerFrame = frame === "1W" ? "1D" : frame;
@@ -176,7 +106,7 @@ export async function referenceCandles(symbol: string, timeframe: string, plan: 
         continue;
       }
       if (plan.before === null && plan.end >= now) {
-        const maxAge = isCrypto ? Math.max(CHART_INTERVAL_SECONDS[timeframe] * 2, 900) : Math.max(CHART_INTERVAL_SECONDS[timeframe] * 2, DAY * 7);
+        const maxAge = Math.max(CHART_INTERVAL_SECONDS[timeframe] * 2, 900);
         if (now - last.time > maxAge) continue;
       }
       const nextBefore = Math.max(plan.start, candleBucket(page.start, timeframe));

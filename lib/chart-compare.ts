@@ -1,4 +1,5 @@
 import { globalReferenceInstrument, isGlobalReferenceKey } from "./global-reference.ts";
+import { isKnownNonCryptoDeltaSymbol } from "./global-contracts.ts";
 import { MARKET_GREEN } from "./market-colours.ts";
 import type { Candle } from "./market";
 
@@ -12,7 +13,7 @@ export function isCompareMode(value: unknown): value is CompareMode {
 export function isCompareColor(value: unknown): value is string {
   return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 }
-export const COMPARE_KEY_PATTERN = /^(NSE_EQ|BSE_EQ|NSE_INDEX|BSE_INDEX|DELTA|TVC)\|[\w .|&-]{1,80}$/;
+export const COMPARE_KEY_PATTERN = /^(NSE_EQ|BSE_EQ|NSE_INDEX|BSE_INDEX|DELTA)\|[\w .|&-]{1,80}$/;
 
 export type ComparedSymbol = {
   instrumentKey: string;
@@ -23,7 +24,7 @@ export type ComparedSymbol = {
 };
 
 export function isComparedKey(value: unknown): value is string {
-  return typeof value === "string" && (COMPARE_KEY_PATTERN.test(value) ||
+  return typeof value === "string" && (!value.startsWith("DELTA|") || !isKnownNonCryptoDeltaSymbol(value.slice(6))) && (COMPARE_KEY_PATTERN.test(value) ||
     (isGlobalReferenceKey(value) && Boolean(globalReferenceInstrument(value.slice(4)))));
 }
 
@@ -113,4 +114,4 @@ export function compareColor(index: number) {
   return COMPARE_COLORS[index % COMPARE_COLORS.length];
 }
 
-export const COMPARE_SUGGESTIONS = ["NIFTY", "BANKNIFTY", "SENSEX", "SPY", "QQQ", "BTC-USD", "ETH-USD", "XAUUSD"];
+export const COMPARE_SUGGESTIONS = ["NIFTY", "BANKNIFTY", "SENSEX", "BTC-USD", "ETH-USD"];

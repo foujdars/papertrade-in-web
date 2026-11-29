@@ -246,7 +246,7 @@ test("bad stored data and malformed exchange data cannot silently reset a wallet
     [],
   );
 });
-test("live USD Delta catalogue adds US tokens to the existing chart and rejects unsupported products", () => {
+test("Delta catalogue excludes tokens while legacy positions still load", () => {
   const product = {
     symbol: "TSLAXUSD", contract_type: "perpetual_futures", is_quanto: false,
     notional_type: "vanilla", quoting_asset: { symbol: "USD" },
@@ -258,10 +258,11 @@ test("live USD Delta catalogue adds US tokens to the existing chart and rejects 
     maker_commission_rate: "0.0002", taker_commission_rate: "0.0002",
     product_specs: { tags: ["xStock"], isolated_liq_penalty_factor: "0.005", rate_exchange_interval: 14400 },
   };
-  const listed = normalizeDeltaCatalogue([product, { ...product, symbol: "TSLAX-OPTION", contract_type: "call_options" }, { ...product, symbol: "FAKEUSD", quoting_asset: { symbol: "INR" } }]);
-  assert.deepEqual(listed.map(item => item.symbol), ["TSLAXUSD"]);
-  assert.deepEqual(listed[0].categories, ["GLOBAL", "US_MARKET"]);
-  assert.equal(deltaSymbolFromInstrumentKey(listed[0].instrumentKey), "TSLAXUSD");
+  const crypto = { ...product, symbol: "SOLUSD", contract_unit_currency: "SOL", underlying_asset: { name: "Solana" }, product_specs: { ...product.product_specs, tags: [] } };
+  const tagged = { ...product, symbol: "TESTBUSD", contract_unit_currency: "TESTB", product_specs: { ...product.product_specs, tags: ["bStocks"] } };
+  const option = { ...tagged, symbol: "C-TESTB-100-271230", contract_type: "call_options", underlying_asset: {}, strike_price: "100",
+    settling_asset: { symbol: "USD" }, settlement_time: "2030-12-27T12:00:00Z", product_specs: { premium_commission_rate: 0.035 } };
+  assert.deepEqual(normalizeDeltaCatalogue([product, tagged, option, crypto, { ...crypto, symbol: "FAKEUSD", quoting_asset: { symbol: "INR" } }]).map(item => item.symbol), ["SOLUSD"]);
   assert.equal(deltaSymbolFromInstrumentKey("DELTA|BUSD"), "BUSD");
   assert.equal(deltaSymbolFromInstrumentKey("DELTA|TSLAX-OPTION"), null);
   assert.equal(normalizePerpSpec(product, "TSLAXUSD", now).lot, 0.01);

@@ -3,7 +3,7 @@ import { loadOptionChain, loadOptionExpiries } from "./fno-client";
 import { bookPrices, positiveQuote, reportedGreeks, type SpreadChain, type SpreadSeries, type SpreadFuture } from "./vertical-spread";
 import type { IndianBook } from "./option-basket-orders";
 
-export type SpreadMarket = "india" | "crypto" | "metals" | "tokens";
+export type SpreadMarket = "india" | "crypto" | "metals";
 
 async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, { cache: "no-store", signal });
@@ -20,15 +20,10 @@ export async function loadSpreadUnderlyings(signal: AbortSignal) {
 }
 
 function providerUrl(market: Exclude<SpreadMarket, "india">, root: string, series = "") {
-  if (market === "crypto" || market === "tokens") {
+  if (market === "crypto") {
     return `/api/global-markets?${new URLSearchParams({ mode: "spread-chain", underlying: root, series })}`;
   }
   return `/api/upstox/commodities?${new URLSearchParams({ optionRoot: root, series })}`;
-}
-
-export async function loadTokenOptionRoots(signal: AbortSignal) {
-  const result = await read<{ roots: string[] }>("/api/global-markets?mode=token-option-roots", signal);
-  return result.roots;
 }
 
 export async function loadCryptoOptionRoots(signal: AbortSignal) {

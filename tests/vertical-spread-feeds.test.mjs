@@ -46,18 +46,24 @@ test("spread feeds join verified contracts and quotes from NSE, Delta and MCX", 
     if (url.hostname === "api.india.delta.exchange" && url.pathname === "/v2/tickers") {
       assert.equal(url.searchParams.get("expiry_date"), "17-02-2034");
       const root = url.searchParams.get("underlying_asset_symbols");
-      assert.ok(root === "BTC" || root === "XAUT");
+      assert.equal(root, "BTC");
       return Response.json({ success: true, result: [{
-        symbol: root === "BTC" ? products[0].symbol : products[2].symbol, close: "1200", spot_price: root === "BTC" ? "90500" : "4000",
+        symbol: products[0].symbol, close: "1200", spot_price: "90500",
         greeks: {delta: "0.51", theta: "-2.2", gamma: "0"}, oi_contracts: "0", mark_price: "1201",
         quotes: { best_bid: "1100", bid_size: "12", best_ask: "1300", ask_size: "0", mark_iv: "0.41" },
       }] });
     }
-    if (url.hostname === "api.india.delta.exchange" && url.pathname === "/v2/products/C-XAUT-4000-170234") {
-      return Response.json({ success: true, result: products[2] });
+    if (url.hostname === "api.india.delta.exchange" && url.pathname.startsWith("/v2/products/")) {
+      const product = products.find(item => item.symbol === url.pathname.split("/").at(-1));
+      return Response.json({ success: Boolean(product), result: product }, { status: product ? 200 : 404 });
+    }
+    if (url.hostname === "api.india.delta.exchange" && url.pathname === "/v2/tickers/C-XAUT-4000-170234") {
+      return Response.json({ success: true, result: { symbol: products[2].symbol, mark_price: 100,
+        quotes: { best_bid: 99, best_ask: 101, bid_size: 10, ask_size: 10 },
+        timestamp: Date.now() * 1000, product_trading_status: "operational" } });
     }
     if (url.hostname === "api.india.delta.exchange" && url.pathname === "/v2/history/candles") {
-      assert.equal(url.searchParams.get("symbol"), "C-XAUT-4000-170234");
+      assert.equal(url.searchParams.get("symbol"), "C-BTC-90000-170234");
       const time = Number(url.searchParams.get("end")) - 300;
       return Response.json({ success: true, result: [{ time, open: 70, high: 72, low: 69, close: 71, volume: 2 }] });
     }
@@ -102,16 +108,20 @@ test("spread feeds join verified contracts and quotes from NSE, Delta and MCX", 
   assert.deepEqual(deltaChain.contracts[0].greeks, { delta:.51, theta:-2.2, gamma:0, vega:null });
   assert.equal(deltaChain.contracts[1].last, null);
 
-  const roots = await (await delta.GET(new Request("http://localhost/api/global-markets?mode=token-option-roots"))).json();
-  assert.deepEqual(roots.roots, ["XAUT"]);
-  const tokenReq = new Request(deltaReq.url.replace("BTC", "XAUT"));
-  const tokenDirectory = await (await delta.GET(tokenReq)).json();
-  const tokenChain = await (await delta.GET(new Request(`${tokenReq.url}&series=${tokenDirectory.series[0].id}`))).json();
-  assert.equal(tokenChain.reference, 4000);
-  assert.deepEqual(tokenChain.contracts.map(leg => leg.kind), ["CE", "PE"]);
-  const candles = await (await delta.GET(new Request("http://localhost/api/global-markets?mode=candles&symbol=C-XAUT-4000-170234&timeframe=5m"))).json();
+  const roots = await (await delta.GET(new Request("http://localhost/api/global-markets?mode=crypto-option-roots"))).json();
+  assert.deepEqual(roots.roots, ["BTC"]);
+  const tokenDirectory = await (await delta.GET(new Request(deltaReq.url.replace("BTC", "XAUT")))).json();
+  assert.deepEqual(tokenDirectory.series, []);
+  const retired = await delta.GET(new Request("http://localhost/api/global-markets?mode=candles&symbol=C-XAUT-4000-170234&timeframe=5m"));
+  assert.equal(retired.status, 400);
+  const oldOption = await (await delta.GET(new Request("http://localhost/api/global-markets?symbol=C-XAUT-4000-170234"))).json();
+  assert.equal(oldOption.spec.operational, false);
+  assert.equal(oldOption.quote.operational, true);
+  assert.equal(oldOption.quote.bid, 99);
+  const candles = await (await delta.GET(new Request("http://localhost/api/global-markets?mode=candles&symbol=C-BTC-90000-170234&timeframe=5m"))).json();
   assert.equal(candles.ok, true);
   assert.ok(candles.candles.length > 0);
+
 
   const mcxReq = new Request("http://localhost/api/upstox/commodities?optionRoot=GOLD");
   const mcxDirectory = await (await commodities.GET(mcxReq)).json();

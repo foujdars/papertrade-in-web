@@ -1,19 +1,17 @@
-import { marketDisplayName, marketGroup, marketTicker, type DirectoryInstrument } from "./market-directory.ts";
+import { isSupportedMarketInstrument, marketDisplayName, marketGroup, marketTicker, type DirectoryInstrument } from "./market-directory.ts";
 import { compareCommodityPriority } from "./commodity-discovery.ts";
 
-export type SearchShelfId = "all" | "in" | "mcx" | "us" | "crypto";
+export type SearchShelfId = "all" | "in" | "mcx" | "crypto";
 export type PopularLists = {
   in: string[];
-  us: string[];
   crypto: string[];
-  sources: { in: string; us: string; crypto: string };
+  sources: { in: string; crypto: string };
 };
 
 export const FALLBACK_POPULAR: PopularLists = {
   in: ["RELIANCE", "HDFCBANK", "TCS", "BHARTIARTL", "ICICIBANK", "INFY", "SBIN", "ITC", "LT", "HINDUNILVR", "BAJFINANCE", "MARUTI", "M&M", "SUNPHARMA", "TATAMOTORS", "AXISBANK", "KOTAKBANK", "TATASTEEL", "TRENT", "HAL"],
-  us: ["NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA", "AVGO", "AMD", "PLTR", "INTC", "MU"],
   crypto: ["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "LINK", "AVAX", "SUI"],
-  sources: { in: "fallback", us: "fallback", crypto: "fallback" },
+  sources: { in: "fallback", crypto: "fallback" },
 };
 
 const STABLE = new Set(["USDT", "USDC", "DAI", "TUSD", "FDUSD", "USDE", "STETH", "WBETH", "WETH", "WBTC"]);
@@ -33,26 +31,6 @@ export function moneycontrolTrendingSymbols(payload: unknown): string[] {
   for (const row of rows) {
     const symbol = typeof row.sc_nseid === "string" ? row.sc_nseid.trim().toUpperCase() : "";
     if (!/^[A-Z0-9&-]{1,20}$/.test(symbol) || symbols.includes(symbol)) continue;
-    symbols.push(symbol);
-    if (symbols.length >= 24) break;
-  }
-  return symbols;
-}
-
-export function moneycontrolUsSymbols(payload: unknown): string[] {
-  const table = (payload as { props?: { pageProps?: { USData?: { tableData?: { header?: unknown; body?: { dataList?: unknown } } } } } })?.props?.pageProps?.USData?.tableData;
-  const rows = table?.body?.dataList;
-  if (!Array.isArray(rows)) return [];
-  const header = Array.isArray(table?.header) ? table.header : [];
-  const found = header.findIndex(column => {
-    const name = (column as { name?: unknown })?.name;
-    return name === "stock_ticker" || name === "ticker";
-  });
-  const index = found >= 0 ? found : 0;
-  const symbols: string[] = [];
-  for (const row of rows) {
-    const symbol = Array.isArray(row) && typeof row[index] === "string" ? row[index].trim().toUpperCase() : "";
-    if (!/^[A-Z.]{1,6}$/.test(symbol) || symbols.includes(symbol)) continue;
     symbols.push(symbol);
     if (symbols.length >= 24) break;
   }
@@ -85,30 +63,15 @@ export function moneycontrolCryptoSymbols(payload: unknown): string[] {
   return symbols;
 }
 
-export function tradingViewLeaders(payload: unknown): string[] {
-  const data = (payload as { data?: unknown })?.data;
-  if (!Array.isArray(data)) return [];
-  const symbols: string[] = [];
-  for (const row of data) {
-    const name = Array.isArray((row as { d?: unknown })?.d) ? String((row as { d: unknown[] }).d[0] ?? "") : "";
-    const symbol = name.trim().toUpperCase();
-    if (!/^[A-Z]{1,5}$/.test(symbol) || symbols.includes(symbol)) continue;
-    symbols.push(symbol);
-    if (symbols.length >= 20) break;
-  }
-  return symbols;
-}
-
 function shelfOf(item: DirectoryInstrument): SearchShelfId | "other" {
   const group = marketGroup(item);
   if (group === "india") return "in";
-  if (group === "us") return "us";
   if (group === "crypto") return "crypto";
   return "other";
 }
 
 export function matchShelfInstrument<T extends DirectoryInstrument>(instruments: T[], shelf: SearchShelfId, token: string): T | null {
-  const pool = instruments.filter(item => item.assetType !== "OPTION" && (shelf === "all" || (shelf === "mcx" ? item.instrumentKey?.startsWith("MCX_FO|") : shelfOf(item) === shelf)));
+  const pool = instruments.filter(item => item.assetType !== "OPTION" && isSupportedMarketInstrument(item) && (shelf === "all" || (shelf === "mcx" ? item.instrumentKey?.startsWith("MCX_FO|") : shelfOf(item) === shelf)));
   const key = token.trim().toUpperCase();
   if (!key) return null;
   const bySymbol = new Map(pool.map(item => [item.symbol.toUpperCase(), item]));
@@ -128,7 +91,7 @@ export function searchShelfRows<T extends DirectoryInstrument>(input: {
   popular: PopularLists;
   query: string;
 }) {
-  const tradable = input.instruments.filter(item => item.assetType !== "OPTION");
+  const tradable = input.instruments.filter(item => item.assetType !== "OPTION" && isSupportedMarketInstrument(item));
   const pool = tradable.filter(item => input.shelf === "all" || (input.shelf === "mcx" ? item.instrumentKey?.startsWith("MCX_FO|") : shelfOf(item) === input.shelf));
   const bySymbol = new Map(pool.map(item => [item.symbol.toUpperCase(), item]));
   const byTicker = new Map<string, T>();
@@ -152,7 +115,7 @@ export function searchShelfRows<T extends DirectoryInstrument>(input: {
     recent.push(item);
     if (recent.length >= 5) break;
   }
-  const tokens = input.shelf === "us" ? input.popular.us : input.shelf === "crypto" ? input.popular.crypto : input.popular.in;
+  const tokens = input.shelf === "crypto" ? input.popular.crypto : input.popular.in;
   const seen = new Set(recent.map(item => item.symbol));
   const popular: T[] = [];
   for (const token of tokens) {
@@ -175,10 +138,8 @@ export function searchShelfRows<T extends DirectoryInstrument>(input: {
 }
 
 export function popularHeading(shelf: SearchShelfId, popular: PopularLists) {
-  const source = shelf === "us" ? popular.sources.us : shelf === "crypto" ? popular.sources.crypto : popular.sources.in;
-  if (source === "tradingview") return "Most active on TradingView";
+  const source = shelf === "crypto" ? popular.sources.crypto : popular.sources.in;
   if (source === "moneycontrol-active") return "Most active on Moneycontrol";
-  if (shelf === "us" && source === "moneycontrol") return "Largest on Moneycontrol";
   if (shelf === "crypto" && source === "moneycontrol") return "Top on Moneycontrol";
   if (source === "moneycontrol") return "Trending on Moneycontrol";
   return "Popular symbols";

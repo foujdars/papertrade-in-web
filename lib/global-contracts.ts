@@ -11,6 +11,19 @@ export function deltaOptionRoot(symbol: string) {
   return isDeltaOptionSymbol(symbol) ? symbol.split("-")[1] : null;
 }
 
+const nonCryptoDeltaRoots = new Set([
+  "XAUT", "PAXG", "SLVON", "XAU", "XAG", "BRENT", "UKOIL", "USOIL", "WTI", "COPPER",
+  "AAPLX", "AMZNX", "AVGOX", "COINX", "GOOGLX", "HOODX", "INTCX", "METAX", "MSFTX",
+  "MSTRX", "MUX", "NVDAX", "PLTRX", "QQQX", "SPYX", "TSLAX", "TSMX", "AMDX",
+]);
+
+export function deltaContractRoot(symbol: string) {
+  return deltaOptionRoot(symbol) ?? symbol.replace(/USD(?:_[A-Z0-9]+)?$/, "");
+}
+
+export const isKnownNonCryptoDeltaSymbol = (symbol: string) =>
+  nonCryptoDeltaRoots.has(deltaContractRoot(symbol));
+
 export const isSafeDeltaContractSymbol = (value: string): boolean =>
   /^[A-Z0-9][A-Z0-9._-]{1,47}$/.test(value);
 

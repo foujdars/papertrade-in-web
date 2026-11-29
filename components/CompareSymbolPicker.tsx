@@ -77,7 +77,7 @@ export function CompareSymbolPicker({
         <p className="compare-layout-hint">{compareMode === "pane" ? "Each symbol opens in its own pane, with its own price scale." : compareMode === "price" ? "Same pane. Your prices stay on the right. The other symbol fills the height on its own scale." : "One pane. Both symbols share a percent axis measured from the left edge."}</p>
         <label className="indicator-search">
           <Search size={18} />
-          <input aria-label="Search symbols to compare" placeholder="Search Nifty, S&P, BTC…" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input aria-label="Search symbols to compare" placeholder="Search Nifty, Sensex, BTC…" value={query} onChange={(event) => setQuery(event.target.value)} />
           {query && <button type="button" aria-label="Clear compare search" onClick={() => setQuery("")}><X size={16} /></button>}
         </label>
         {compared.length > 0 && (

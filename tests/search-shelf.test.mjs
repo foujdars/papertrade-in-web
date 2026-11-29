@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
-import { moneycontrolCryptoSymbols, moneycontrolEquitySymbols, moneycontrolTrendingSymbols, moneycontrolUsSymbols, popularHeading, searchShelfRows, tradingViewLeaders, matchShelfInstrument } from "../lib/search-shelf.ts";
+import { moneycontrolCryptoSymbols, moneycontrolEquitySymbols, moneycontrolTrendingSymbols, popularHeading, searchShelfRows, matchShelfInstrument } from "../lib/search-shelf.ts";
 import { boardQuotes, splitBoard } from "../lib/search-board.ts";
 
 const instruments = [
@@ -15,9 +15,8 @@ const instruments = [
 ];
 const popular = {
   in: ["TCS", "RELIANCE", "INFY"],
-  us: ["NVDA", "AAPL"],
   crypto: ["ETH", "BTC"],
-  sources: { in: "moneycontrol", us: "tradingview", crypto: "moneycontrol" },
+  sources: { in: "moneycontrol", crypto: "moneycontrol" },
 };
 
 test("Moneycontrol pages yield NSE symbols and crypto bases", () => {
@@ -25,11 +24,9 @@ test("Moneycontrol pages yield NSE symbols and crypto bases", () => {
   assert.deepEqual(trending, ["IDEA", "TCS"]);
   const indian = moneycontrolEquitySymbols({ props: { pageProps: { marketStatsData: { marketStatsOverviewData: { list: [{ symbol: " sail " }, { symbol: "RELIANCE" }, { symbol: "bad symbol" }, { symbol: "RELIANCE" }] } } } } });
   assert.deepEqual(indian, ["SAIL", "RELIANCE"]);
-  const us = moneycontrolUsSymbols({ props: { pageProps: { USData: { tableData: { header: [{ name: "stock_ticker" }], body: { dataList: [["NVDA"], ["AAPL"], ["BRK.B"], ["too long"]] } } } } } });
-  assert.deepEqual(us, ["NVDA", "AAPL", "BRK.B"]);
+
   const crypto = moneycontrolCryptoSymbols({ props: { pageProps: { topCryptoListData: [{ baseAsset: "BTC" }, { baseAsset: "USDC" }, { baseAsset: "ETH" }] } } });
   assert.deepEqual(crypto, ["BTC", "ETH"]);
-  assert.deepEqual(tradingViewLeaders({ data: [{ d: ["NVDA"] }, { d: ["AAPL"] }, { d: ["TOO-LONG"] }] }), ["NVDA", "AAPL"]);
 });
 
 test("All opens with recent charts before Moneycontrol names", () => {
@@ -39,15 +36,10 @@ test("All opens with recent charts before Moneycontrol names", () => {
   assert.equal(popularHeading("all", popular), "Trending on Moneycontrol");
 });
 
-test("IN keeps Indian charts first, US and crypto use their own rankings", () => {
+test("Indian and crypto shelves use their own rankings", () => {
   const indian = searchShelfRows({ shelf: "in", instruments, recent: ["BTCUSD", "TCS"], popular, query: "" });
   assert.deepEqual(indian.recent.map(item => item.symbol), ["TCS"]);
   assert.deepEqual(indian.popular.map(item => item.symbol), ["RELIANCE"]);
-  const us = searchShelfRows({ shelf: "us", instruments, recent: ["AAPLXUSD"], popular, query: "" });
-  assert.deepEqual(us.recent.map(item => item.symbol), ["AAPLXUSD"]);
-  assert.deepEqual(us.popular.map(item => item.symbol), ["NVDAXUSD"]);
-  assert.equal(popularHeading("us", popular), "Most active on TradingView");
-  assert.equal(popularHeading("us", { ...popular, sources: { ...popular.sources, us: "moneycontrol" } }), "Largest on Moneycontrol");
   assert.equal(popularHeading("crypto", popular), "Top on Moneycontrol");
   const crypto = searchShelfRows({ shelf: "crypto", instruments, recent: [], popular, query: "" });
   assert.deepEqual(crypto.popular.map(item => item.symbol), ["ETHUSD", "BTCUSD"]);
@@ -57,7 +49,8 @@ test("a query stays inside the selected tab", () => {
   const rows = searchShelfRows({ shelf: "in", instruments, recent: [], popular, query: "bit" });
   assert.deepEqual(rows.matches.map(item => item.symbol), []);
   const all = searchShelfRows({ shelf: "all", instruments, recent: [], popular, query: "gold" });
-  assert.deepEqual(all.matches.map(item => item.symbol), ["XAUTUSD"]);
+  assert.deepEqual(all.matches, []);
+  assert.deepEqual(searchShelfRows({ shelf: "all", instruments, recent: ["AAPLXUSD", "BTCUSD"], popular, query: "" }).recent.map(item => item.symbol), ["BTCUSD"]);
 });
 
 test("the search window is portaled over Home instead of sitting in the search box", async () => {
@@ -80,14 +73,14 @@ test("search lists keep five recent names, then gainers and losers", () => {
   const rows = searchShelfRows({ shelf: "in", instruments: many, recent: many.map(item => item.symbol), popular, query: "" });
   assert.deepEqual(rows.recent.map(item => item.symbol), ["RELIANCE", "TCS", "INFY", "SBIN", "ITC"]);
   const board = splitBoard(boardQuotes({ data: [
-    { d: ["NVDA", 100, 2, 2500000, "NVIDIA", 100 - 100 / 1.02] },
-    { d: ["AAPL", 90, -1.5, 100000, "Apple", 90 - 90 / 0.985] },
-    { d: ["MSFT", 80, 0, 10, "Flat", 0] },
-  ] }, "us"));
-  assert.deepEqual(board.gainers.map(row => row.symbol), ["NVDA"]);
-  assert.deepEqual(board.losers.map(row => row.symbol), ["AAPL"]);
+    { d: ["BTCUSDT", 100, 2, 2500000, "Bitcoin", 100 - 100 / 1.02] },
+    { d: ["ETHUSDT", 90, -1.5, 100000, "Ethereum", 90 - 90 / 0.985] },
+    { d: ["SOLUSDT", 80, 0, 10, "Flat", 0] },
+  ] }));
+  assert.deepEqual(board.gainers.map(row => row.symbol), ["BTC"]);
+  assert.deepEqual(board.losers.map(row => row.symbol), ["ETH"]);
   assert.equal(board.gainers[0].volume, 2500000);
-  assert.equal(matchShelfInstrument(instruments, "us", "AAPL")?.symbol, "AAPLXUSD");
+  assert.equal(matchShelfInstrument(instruments, "all", "AAPLXUSD"), null);
   assert.equal(matchShelfInstrument(instruments, "crypto", "BTC")?.symbol, "BTCUSD");
 });
 
@@ -96,5 +89,5 @@ test("the popular route reads Moneycontrol", async () => {
   assert.match(route, /moneycontrol\.com\/mc-apis\/trending-stocks\/limit-30/);
   assert.match(route, /moneycontrol\.com\/stocks\/market-stats\/most-active-stocks-nse/);
   assert.match(route, /moneycontrol\.com\/cryptocurrency/);
-  assert.match(route, /moneycontrol\.com\/us-markets\/market-movers\/top-companies-by-market-cap/);
+  assert.doesNotMatch(route, /us-markets|america/);
 });
