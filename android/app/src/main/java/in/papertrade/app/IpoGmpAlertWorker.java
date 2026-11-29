@@ -110,7 +110,7 @@ public class IpoGmpAlertWorker extends Worker {
                 String amount = Double.isFinite(gmpAmount) ? String.format(java.util.Locale.ENGLISH, "Rs %.2f / ", gmpAmount) : "";
                 String body = "📊 Your IPO watch has a fresh update. " + name + ": unofficial GMP " + amount + String.format(java.util.Locale.ENGLISH, "%.2f%% of issue price", gmpPercent)
                     + ", updated " + NotificationContent.updatedTime(ipo.optString("gmpUpdatedAt")) + ". Bidding closes " + NotificationContent.date(endDate)
-                    + ". This is not a confirmed listing gain. Open IPOs to review issue details.";
+                    + ". This is not a confirmed listing gain.";
                 showNotification(context, NotificationContent.ipoTitle(name, "GMP above 15%"), body, ("ipo-gmp-" + ipoId + "-" + today).hashCode());
                 preferences.edit().putString(stateKey, today).apply();
             }

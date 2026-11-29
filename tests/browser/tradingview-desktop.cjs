@@ -8,7 +8,7 @@ const surfaces = {
   Home: '.home-workspace', Charts: '.workspace.section-trade',
   Holdings: '.holdings-modal', Orders: '.orders-modal',
   Watchlist: '.workspace.section-watchlist', News: '.news-workspace',
-  IPOs: '.ipo-discovery-panel', Analysis: '.fundamental-workspace', 'P&L': '.pnl-modal',
+  Analysis: '.fundamental-workspace', 'P&L': '.pnl-modal',
 };
 
 (async () => {
@@ -17,17 +17,8 @@ const surfaces = {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    let revision = 0, holdIpos = true;
-    const waitingIpos = [];
+    let revision = 0;
     const today = new Date().toISOString().slice(0, 10);
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    const ipos = Array.from({ length: 18 }, (_, i) => ({
-      id: `layout-${i}`, symbol: `LAYOUT${i}`, name: `Layout example company ${i + 1} IPO`,
-      status: 'open', issueType: 'regular', isin: '', industry: 'Test fixture',
-      issueSizeCrore: 500, minimumPrice: 100, maximumPrice: 120,
-      biddingStartDate: today, biddingEndDate: tomorrow,
-      totalSubscription: 2, gmpAmount: null, gmpPercent: null, gmpUpdatedAt: '',
-    }));
     const apiFixture=async route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/api/upstox/candles') {
@@ -59,10 +50,6 @@ const surfaces = {
         }));
         if (revision) items.unshift(...[0, 1].map(i => ({ ...items[0], url: `https://example.com/new/${i}`, title: `Fresh headline ${i}`, publishedAt: new Date(Date.now() + 1000).toISOString() })));
         return route.fulfill({ json: { items, updatedAt: new Date().toISOString(), checkedAt: new Date().toISOString(), unavailableSources: [], sourceCount: 4, stale: false } });
-      }
-      if (url.pathname === '/api/upstox/ipos') {
-        if (holdIpos) await new Promise(resolve => waitingIpos.push(resolve));
-        return route.fulfill({ json: { ok: true, ipos, partial: false } }).catch(() => {});
       }
       return route.fulfill({ json: { ok: true, quotes: {}, candles: [], underlyings: [], instruments: [], connected: false } });
     };

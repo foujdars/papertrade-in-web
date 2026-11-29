@@ -9,7 +9,7 @@ self.addEventListener("push",event=>{event.waitUntil((async()=>{
   if(!notice.id||typeof notice.title!=="string"||typeof notice.body!=="string"||!["analysis","ipo","allotment","portfolio","practice","trade","session"].includes(notice.kind)||Number(notice.expiresAt)<=Date.now()||!Number.isFinite(Number(notice.expiresAt)))return;
   if(notice.kind==="ipo"||notice.kind==="allotment"){
     if(!/^IPO\b/i.test(notice.title.trim()))notice.title="IPO: "+notice.title.replace(/^[^\p{L}\p{N}]+/u,"").trim();
-    if(!notice.body.trim())notice.body=notice.kind==="allotment"?"An IPO allotment update is available. Open the official registrar to check the company and your result.":"An IPO update is available. Open IPOs to check the company and event details.";
+    if(!notice.body.trim())notice.body=notice.kind==="allotment"?"An IPO allotment update is available. Open the official registrar to check the company and your result.":"An IPO update is available.";
   }
   const accepted=await store("readwrite",(state,done)=>{
     const prefs=state.get("preferences");prefs.onsuccess=()=>{

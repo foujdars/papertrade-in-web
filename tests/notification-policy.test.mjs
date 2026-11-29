@@ -200,7 +200,7 @@ test("worker applies independent EMA switches before deduplication and visible i
 test("legacy IPO pushes are labelled before foreground and background delivery",async()=>{
   const worker=await workerHarness({});
   await worker.push(push({title:"🚀 Company listed",body:""}));
-  assert.equal(worker.shown[0].title,"IPO: Company listed");assert.match(worker.shown[0].body,/Open IPOs/);
+  assert.equal(worker.shown[0].title,"IPO: Company listed");assert.equal(worker.shown[0].body,"An IPO update is available.");
   worker.setVisible(true);await worker.push(push({id:"allotment-2",kind:"allotment",title:"Company allotment",body:""}));
   assert.match(worker.messages[0].notice.title,/^IPO:/);assert.match(worker.messages[0].notice.body,/registrar/);
 });

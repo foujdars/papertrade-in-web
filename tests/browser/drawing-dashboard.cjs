@@ -18,10 +18,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
  assert.equal(await dialog.locator('.drawing-tile-select > svg').evaluateAll(items=>items.some(e=>!e.childElementCount)),false);
  await page.getByRole('button',{name:'Close drawing tools'}).click();
  const cdp=await page.context().newCDPSession(page);
- for(const name of ['Home','P&L','IPO','Watchlist']){
+ for(const name of ['Home','P&L','Watchlist']){
   await page.getByRole('button',{name,exact:true}).last().click();await page.waitForTimeout(200);
   await cdp.send('Input.synthesizePinchGesture',{x:190,y:400,scaleFactor:2,gestureSourceType:'touch'});
   await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>visualViewport.scale),1,`${name} must not page-zoom`);
  }
- assert.deepEqual(errors,[]);console.log('Dashboard: tools directly before Functions at four widths, 88 functional tool tiles, no page pinch-zoom on Home/P&L/IPO/Watchlist');
+ assert.deepEqual(errors,[]);console.log('Dashboard: tools directly before Functions at four widths, 88 functional tool tiles, no page pinch-zoom on Home/P&L/Watchlist');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

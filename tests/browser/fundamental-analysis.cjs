@@ -44,7 +44,7 @@ Missing Data,INE456A01017,MISSING,500002,Engineering,0,,,,,,,,,,,,,,,,,,,,
     await page.goto(process.env.TEST_BASE_URL || "http://127.0.0.1:3233");
     await page.locator(".main-nav").waitFor({ timeout: 60000 });
     const nav = await page.locator(".main-nav button").allTextContents();
-    assert.deepEqual(nav, ["Home", "Charts", "Holdings", "Orders", "Watchlist", "IPOs", "Fundamentals", "P&L"]);
+    assert.deepEqual(nav, ["Home", "Charts", "Holdings", "Positions", "Orders", "Watchlist", "News", "Analysis", "P&L"]);
     const open = async () => {
       const nav = page.viewportSize().width <= 940 ? ".mobile-bottom-nav" : ".main-nav";
       await page.locator(nav).getByRole("button", { name: /Fundamental/ }).click();
@@ -311,7 +311,7 @@ Missing Data,INE456A01017,MISSING,500002,Engineering,0,,,,,,,,,,,,,,,,,,,,
     await page.locator(".home-workspace").waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileNav = page.locator(".mobile-bottom-nav");
-    assert.deepEqual(await mobileNav.locator("button").allTextContents(), ["Home", "Charts", "Watchlist", "IPO", "Analysis", "P&L"]);
+    assert.deepEqual(await mobileNav.locator("button").allTextContents(), ["Home", "Charts", "Watchlist", "News", "Analysis", "P&L"]);
     await mobileNav.getByRole("button", { name: "Watchlist", exact: true }).click();
     assert.deepEqual(await page.locator(".market-section-tabs").filter({ visible: true }).locator("button").allTextContents(), ["Watchlist", "Trading", "Investment"]);
     await page.locator(".market-section-tabs").filter({ visible: true }).getByRole("button", { name: "Watchlist", exact: true }).click();

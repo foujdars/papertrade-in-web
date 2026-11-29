@@ -27,7 +27,7 @@ import { startVisiblePolling } from "@/lib/visible-polling";
 
 import {
   Newspaper, Activity, CalendarDays, Clock3, ChartNoAxesColumnIncreasing, ChartNoAxesCombined, BookOpenCheck, BriefcaseBusiness, Cable, CandlestickChart, Check, CheckCircle2, ChevronDown, ChevronRight, Cloud, Home, StepBack,
-  Download, LineChart, LockKeyhole, Link2, Minus, Moon, Plus, Rocket, ShieldCheck, Smartphone, Sun,
+  Download, LineChart, LockKeyhole, Link2, Minus, Moon, Plus, ShieldCheck, Smartphone, Sun,
   LogOut, Mail, MessageCircle, Search, Send, Star, Target, Trash2, UserRound,
   TrendingDown, Bookmark, Percent, Trophy, WalletCards, X, Pencil,
 } from "lucide-react";
@@ -50,7 +50,6 @@ import { TRADING_WATCHLIST_ID } from "@/lib/psbb-watchlist";
 import { MarketsWorkspace, type ScannerGroup } from "@/components/MarketsWorkspace";
 import { MarketSectionTabs } from "@/components/MarketSectionTabs";
 import { WatchlistTabs } from "@/components/WatchlistTabs";
-import { IpoWorkspace } from "@/components/IpoWorkspace";
 import { PushNotificationBridge } from "./PushNotificationBridge";
 import { SessionOpenAlerts } from "./SessionOpenAlerts";
 import { PaperTradeToneListener } from "./PaperTradeToneListener";
@@ -210,7 +209,7 @@ type CustomWatchlist = {
   symbols: string[];
 };
 
-type NavigationSection = "home" | "trade" | "fno" | "watchlist" | "holdings" | "orders" | "markets" | "ipo" | "pnl" | "fundamentals" | "news";
+type NavigationSection = "home" | "trade" | "fno" | "watchlist" | "holdings" | "orders" | "markets" | "pnl" | "fundamentals" | "news";
 type HomeCardId = "market" | "recent" | "portfolio";
 type HomeCardPreferences = Record<HomeCardId, boolean>;
 type UiDensity = "comfortable" | "compact";
@@ -555,10 +554,6 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const [positionsOpen, setPositionsOpen] = useState(false);
   const [marketsOpen, setMarketsOpen] = useState(false);
   const [marketsInitialGroup, setMarketsInitialGroup] = useState<ScannerGroup>("TRADING");
-  const lastScannerGroupRef = useRef<"TRADING" | "INVESTMENT">("TRADING");
-  useEffect(() => {
-    if (marketsInitialGroup !== "IPO") lastScannerGroupRef.current = marketsInitialGroup;
-  }, [marketsInitialGroup]);
   const [optionChainOpen, setOptionChainOpen] = useState(false);
   const [deltaOptionListOpen, setDeltaOptionListOpen] = useState(false);
   const [futuresScope, setFuturesScope] = useState<FuturesScope | null>(null);
@@ -623,7 +618,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       : ordersOpen
         ? "orders"
         : marketsOpen
-          ? marketsInitialGroup === "IPO" ? "ipo" : "markets"
+          ? "markets"
           : pnlOpen
             ? "pnl"
             : workspaceMode;
@@ -712,7 +707,6 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     // Watchlist scanner screen, not an unrelated jump straight to Home.
     if (activeNavigationSectionRef.current === 'watchlist') {
       setSidebarOpen(false); setHomeOpen(false); setMarketsOpen(true);
-      setMarketsInitialGroup(lastScannerGroupRef.current);
       return;
     }
     setTradeSelection(null);
@@ -800,14 +794,14 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         };
         if (saved.watchlist) setWatchlist(saved.watchlist === TRADING_WATCHLIST_ID ? "NIFTY 50" : saved.watchlist);
         setWatchlistOrder(Array.isArray(saved.watchlistOrder) ? saved.watchlistOrder.filter(id => typeof id === "string") : []);
-        if (saved.marketGroup === "TRADING" || saved.marketGroup === "INVESTMENT" || saved.marketGroup === "IPO") setMarketsInitialGroup(saved.marketGroup);
+        if (saved.marketGroup === "TRADING" || saved.marketGroup === "INVESTMENT") setMarketsInitialGroup(saved.marketGroup);
         setHomeCards({ ...DEFAULT_HOME_CARDS, ...(saved.homeCards ?? {}) });
         setRecentStocks(Array.isArray(saved.recentStocks) ? saved.recentStocks.slice(0, 6) : []);
         setRecentScanners(Array.isArray(saved.recentScanners) ? saved.recentScanners.slice(0, 4) : []);
         setUiDensity(saved.density === "compact" ? "compact" : "comfortable");
         setMotionEnabled(saved.motionEnabled !== false);
         // Normal launches begin at Home. The startup URL handler below still
-        // honours explicit notification deep links to IPO or P&L.
+        // honours explicit notification deep links.
         setHomeOpen(true);
         setSidebarOpen(false);
         setHoldingsOpen(false);
@@ -900,7 +894,12 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       if (savedChart.fnoTopMode) setFnoTopMode(savedChart.fnoTopMode);
       const requestedScreen = params.get("screen");
       if (requestedScreen === "ipo" || requestedScreen === "pnl" || requestedScreen === "fundamentals") {
-        openNavigationSection(requestedScreen);
+        if (requestedScreen === "ipo") {
+          openNavigationSection("home", false);
+          setNotificationsOpen(true);
+        } else {
+          openNavigationSection(requestedScreen);
+        }
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete("screen");
         window.history.replaceState(window.history.state, "", cleanUrl);
@@ -2973,8 +2972,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     setPositionsOpen(false);
     setHoldingsOpen(section === "holdings");
     setOrdersOpen(section === "orders");
-    if (section === "markets" || section === "ipo") setMarketsInitialGroup(section === "ipo" ? "IPO" : lastScannerGroupRef.current);
-    setMarketsOpen(section === "markets" || section === "ipo");
+    setMarketsOpen(section === "markets");
     if (section === "pnl") {
       setPnlHistoryOnly(false);
       setPnlTab("overview");
@@ -3120,11 +3118,10 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "orders" ? "nav-active" : ""} onClick={() => openNavigationSection("orders")}><BookOpenCheck className="desktop-nav-icon" size={16} aria-hidden="true"/>Orders</button>
           <button className={!(desktopBrowser && positionsOpen) && marketNavigationActive ? "nav-active" : ""} onClick={() => openNavigationSection("watchlist")}><Bookmark className="desktop-nav-icon" size={16} aria-hidden="true"/>Watchlist</button>
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "news" ? "nav-active" : ""} onClick={() => openNavigationSection("news")}><Newspaper className="desktop-nav-icon" size={16} aria-hidden="true"/>News</button>
-          <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "ipo" ? "nav-active" : ""} onClick={() => openNavigationSection("ipo")}><Rocket className="desktop-nav-icon" size={16} aria-hidden="true"/>IPOs</button>
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "fundamentals" ? "nav-active" : ""} aria-label="Fundamental Analysis" title="Fundamental Analysis" onClick={() => openNavigationSection("fundamentals")}><ChartNoAxesCombined className="desktop-nav-icon" size={16} aria-hidden="true"/>Analysis</button>
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "pnl" ? "nav-active" : ""} onClick={() => openNavigationSection("pnl")}><Activity className="desktop-nav-icon" size={16} aria-hidden="true"/>P&amp;L</button>
         </nav>
-        <span className="desktop-workspace-title">{desktopBrowser && positionsOpen ? "Open positions" : activeNavigationSection === "home" ? "Home" : activeNavigationSection === "trade" || activeNavigationSection === "fno" ? "Chart workspace" : activeNavigationSection === "fundamentals" ? "Stock analysis" : activeNavigationSection === "pnl" ? "Performance & trade history" : activeNavigationSection === "ipo" ? "IPO discovery" : activeNavigationSection.charAt(0).toUpperCase() + activeNavigationSection.slice(1)}</span>
+        <span className="desktop-workspace-title">{desktopBrowser && positionsOpen ? "Open positions" : activeNavigationSection === "home" ? "Home" : activeNavigationSection === "trade" || activeNavigationSection === "fno" ? "Chart workspace" : activeNavigationSection === "fundamentals" ? "Stock analysis" : activeNavigationSection === "pnl" ? "Performance & trade history" : activeNavigationSection.charAt(0).toUpperCase() + activeNavigationSection.slice(1)}</span>
         <div className="top-actions">
           <div className={`market-status ${feedStatus.mode}`} title={feedStatus.mode === "live" ? "Live Upstox data" : "Live data unavailable"} aria-label={feedStatus.mode === "live" ? "Live market data connected" : "Live market data unavailable"}>
             <span /> <span className="market-status-text">{feedStatus.mode === "live" ? "Live data" : "Data offline"}</span>
@@ -3145,7 +3142,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           <button className="desktop-chart-watchlist-close" aria-label="Close chart watchlist" onClick={() => setDesktopChartWatchlistOpen(false)}><X size={17}/></button>
           {sidebarOpen && <div className="watchlist-market-header">
 
-            <MarketSectionTabs scannerGroup={lastScannerGroupRef.current} active="WATCHLIST" onChange={(section) => {
+            <MarketSectionTabs scannerGroup={marketsInitialGroup} active="WATCHLIST" onChange={(section) => {
               if (section === "WATCHLIST") return;
               openNavigationSection("markets");
               setMarketsInitialGroup(section);
@@ -3517,12 +3514,11 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         }}
       />}
 
-      <nav className="mobile-bottom-nav" aria-label="Quick navigation" data-has-active={true} style={{ "--nav-index": activeNavigationSection === "home" ? 0 : ["trade", "fno"].includes(activeNavigationSection) ? 1 : marketNavigationActive ? 2 : activeNavigationSection === "news" ? 3 : activeNavigationSection === "ipo" ? 4 : activeNavigationSection === "fundamentals" ? 5 : 6 } as CSSProperties}>
+      <nav className="mobile-bottom-nav" aria-label="Quick navigation" data-has-active={true} style={{ "--nav-index": activeNavigationSection === "home" ? 0 : ["trade", "fno"].includes(activeNavigationSection) ? 1 : marketNavigationActive ? 2 : activeNavigationSection === "news" ? 3 : activeNavigationSection === "fundamentals" ? 4 : 5 } as CSSProperties}>
         <button className={activeNavigationSection === "home" ? "active" : ""} onClick={() => openNavigationSection("home")}><Home size={19} /><span>Home</span></button>
         <button className={["trade", "fno"].includes(activeNavigationSection) ? "active" : ""} onClick={() => openNavigationSection("trade")}><LineChart size={19} /><span>Charts</span></button>
         <button className={marketNavigationActive ? "active" : ""} onClick={() => { if (!marketNavigationActive) openNavigationSection("watchlist"); }}><Bookmark size={19} /><span>Watchlist</span></button>
         <button className={activeNavigationSection === "news" ? "active" : ""} onClick={() => openNavigationSection("news")}><Newspaper size={19} /><span>News</span></button>
-        <button className={activeNavigationSection === "ipo" ? "active" : ""} onClick={() => openNavigationSection("ipo")}><Rocket size={19} /><span>IPO</span></button>
         <button className={activeNavigationSection === "fundamentals" ? "active" : ""} aria-label="Fundamental Analysis" title="Fundamental Analysis" onClick={() => openNavigationSection("fundamentals")}><BookOpenCheck size={19} /><span>Analysis</span></button>
         <button className={["holdings", "orders", "pnl"].includes(activeNavigationSection) ? "active" : ""} onClick={() => openNavigationSection("pnl")}><ChartNoAxesCombined size={19} /><span>P&amp;L</span></button>
       </nav>
@@ -3622,13 +3618,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           </section>
         </div>
       )}
-      {marketsOpen && marketsInitialGroup === "IPO" && (
-        <section className="market-discovery-panel ipo-discovery-panel" aria-label="IPO opportunities">
-
-          <IpoWorkspace ownerId={user?.id ?? "local"} key={user?.id ?? "local"} />
-        </section>
-      )}
-      {marketsOpen && marketsInitialGroup !== "IPO" && (
+      {marketsOpen && (
         <MarketsWorkspace
           tradingScanner={tradingScanner}
           underlyings={fnoUnderlyings}

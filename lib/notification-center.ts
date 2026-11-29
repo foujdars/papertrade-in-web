@@ -24,7 +24,7 @@ export type PaperTradeNotification = {
 export const NOTIFICATION_CENTER_EVENT = "papertrade:notification-center-change";
 function withIpoContext(item: PaperTradeNotification): PaperTradeNotification {
   if (item.kind !== "ipo") return item;
-  return { ...item, title: ipoPrefixedTitle(item.title), body: item.body?.trim() || "An IPO update is available. Open IPOs to check the company and event details.", url: item.url || (item.allotmentRegistrar ? `/ipo-allotment/${item.allotmentRegistrar}` : "/?screen=ipo") };
+  return { ...item, title: ipoPrefixedTitle(item.title), body: item.body?.trim() || "An IPO update is available.", url: item.url || (item.allotmentRegistrar ? `/ipo-allotment/${item.allotmentRegistrar}` : "/?screen=ipo") };
 }
 const NOTIFICATION_CENTER_KEY = "papertrade-notification-center-v1";
 

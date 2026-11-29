@@ -47,7 +47,7 @@ public final class NotificationDelivery {
       if("ipo".equals(kind)||"allotment".equals(kind)){
         String title=notice.optString("title").trim();
         if(!title.matches("(?is)^IPO\\b.*"))notice.put("title","IPO: "+title.replaceFirst("^[^\\p{L}\\p{N}]+", ""));
-        if(notice.optString("body").trim().isEmpty())notice.put("body","An IPO update is available. Open IPOs or the official registrar to check the company and event details.");
+        if(notice.optString("body").trim().isEmpty())notice.put("body","An IPO update is available.");
       }
       SharedPreferences state=context.getSharedPreferences(PREFS,0);
       JSONArray seen=new JSONArray(state.getString("seen","[]"));

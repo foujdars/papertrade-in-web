@@ -17,7 +17,7 @@ export function WelcomeScreen({ name }: { name?: string }) {
       <span className="launch-rule" aria-hidden="true" />
       <div className="launch-copy">
         <p>PaperTrade IN is an educational and informational platform. It is not a SEBI-registered Investment Adviser or Research Analyst.</p>
-        <p>The information, IPO estimates, probabilities and market data are for educational purposes only and do not constitute investment, trading or financial advice.</p>
+        <p>The information and market data are for educational purposes only and do not constitute investment, trading or financial advice.</p>
         <p>Make independent decisions and consult a SEBI-registered professional where appropriate.</p>
       </div>
       <p className="launch-risk">Investments in securities are subject to market risks.</p>

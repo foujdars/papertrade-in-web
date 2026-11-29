@@ -53,7 +53,6 @@ test("notification worker cannot cache pages, collect PANs, or open arbitrary ex
   assert.match(sw, /addEventListener\("push"/);
   assert.match(sw, /safePath/);
   assert.match(sw, /self\.location\.origin/);
-  const panel = await readFile(new URL("../components/IpoAllotments.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(panel, /<input/);
-  assert.match(panel, /rel="noopener noreferrer"/);
+  const center = await readFile(new URL("../components/NotificationCenter.tsx", import.meta.url), "utf8");
+  assert.match(center, /href={allotmentLink\(item\.allotmentRegistrar\)!}[^>]+rel="noopener noreferrer"/);
 });
