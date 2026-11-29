@@ -8,6 +8,7 @@ import { OptionChainTable } from "./OptionChainTable";
 import { StrategyPresetPicker } from "./StrategyPresetPicker";
 import { BasketPayoff } from "./BasketPayoff";
 import { SilverOptionChart } from "./SilverOptionChart";
+import { useDialogSteps, useTransientBack } from "./useTransientBack";
 import { AppDialog } from "./AppDialog";
 import { formatFuturesExpiry } from "@/lib/listed-futures";
 import { useOptionDesk, type BasketOrder } from "./OptionDeskContext";
@@ -27,7 +28,7 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
     legs: seed?.multiplier ? selectBasketLeg([], seed.id, "BUY") : [], source: market === null ? "mark" : "market", multiplier: "1",
   });
   const { legs, source, multiplier } = state;
-  const [view, setView] = useState<(typeof views)[number]["id"]>("chain");
+  const [view, setView] = useDialogSteps<(typeof views)[number]["id"]>("chain");
   const [atmJump, setAtmJump] = useState(0);
   const [detail, setDetail] = useState<"prices" | "metrics">("prices");
   const [optionChart, setOptionChart] = useState<string>();
@@ -37,6 +38,7 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
   const [checking, setChecking] = useState(false);
   const [requiredFunds, setRequiredFunds] = useState(0);
   const submitting = useRef(false);
+  useTransientBack(Boolean(review), () => { if (submitting.current) return false; setReview(null); });
   const futureTrigger = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");

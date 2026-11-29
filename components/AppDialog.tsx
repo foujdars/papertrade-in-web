@@ -4,12 +4,12 @@ import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject }
 import { useTransientBack } from "./useTransientBack";
 
 /** Shared app-themed modal behavior for pickers and drawers. */
-export function AppDialog({ children, className, id, label, labelledBy, style, initialFocus, returnFocus, avoidTouchKeyboard = false, containEscape = false, onClose }: {
+export function AppDialog({ children, className, id, label, labelledBy, style, initialFocus, returnFocus, avoidTouchKeyboard = false, screen = false, containEscape = false, onClose }: {
   children: ReactNode; className?: string; id?: string; label?: string; labelledBy?: string; style?: CSSProperties;
-  initialFocus?: string; returnFocus?: RefObject<HTMLElement | null>; avoidTouchKeyboard?: boolean; containEscape?: boolean; onClose: () => void;
+  initialFocus?: string; returnFocus?: RefObject<HTMLElement | null>; avoidTouchKeyboard?: boolean; containEscape?: boolean; screen?: boolean; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useTransientBack(true, onClose);
+  useTransientBack(!screen, onClose);
   useEffect(() => {
     const node = dialog.current;
     const trigger = returnFocus?.current ?? document.activeElement;

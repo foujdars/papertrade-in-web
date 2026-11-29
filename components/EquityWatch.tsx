@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { sortWatch, volumeLabel, WATCH_INDICES, type WatchIndexId, type WatchQuote, type WatchSort } from "@/lib/equity-watch";
 import { StockLogo } from "@/components/StockLogo";
 import { startVisiblePolling } from "@/lib/visible-polling";
+import { useScreenField, useWorkspacePanel } from "./WorkspaceNavigation";
 import { useTransientBack } from "./useTransientBack";
 
 const price = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
@@ -22,12 +23,12 @@ function percent(change: number) {
 
 export function EquityWatch({ onOpen, focusIndex = null, focusTick = 0, showCard = true }: { onOpen: (symbol: string) => void; focusIndex?: string | null; focusTick?: number; showCard?: boolean }) {
   const desktop=useDesktopBrowser();
-  const [index, setIndex] = useState<WatchIndexId>("nifty50");
-  const [sort, setSort] = useState<WatchSort>("change");
+  const [index, setIndex] = useScreenField<WatchIndexId>("home.equity.index", "nifty50");
+  const [sort, setSort] = useScreenField<WatchSort>("home.equity.sort", "change");
   const [rows, setRows] = useState<WatchQuote[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState(false);
-  useTransientBack(open, () => setOpen(false));
+  const { open, setOpen, leavePanel, managed } = useWorkspacePanel("home.equity.open");
+  useTransientBack(!managed && open, () => setOpen(false));
   const [niftyBreadth, setNiftyBreadth] = useState<WatchQuote[] | null>(null);
   const [bankBreadth, setBankBreadth] = useState<WatchQuote[] | null>(null);
   const [itBreadth, setItBreadth] = useState<WatchQuote[] | null>(null);
@@ -93,7 +94,7 @@ export function EquityWatch({ onOpen, focusIndex = null, focusTick = 0, showCard
         <header><span><small>Equity market</small><b>{title}</b></span><button type="button" aria-label="Close" onClick={() => setOpen(false)}><X size={20} /></button></header>
         <div className="home-mover-tabs" role="tablist" aria-label="Index">{WATCH_INDICES.map(item => <button key={item.id} type="button" role="tab" aria-selected={index === item.id} onClick={() => setIndex(item.id)}>{item.label}</button>)}</div>
         <div className="home-watch-sort" role="group" aria-label="Sort">{sorts.map(item => <button key={item.id} type="button" aria-pressed={sort === item.id} onClick={() => setSort(item.id)}>{item.label}</button>)}</div>
-        {ordered.length ? <div className="home-pair-list">{ordered.map(row => <button key={row.symbol} type="button" className="home-pair-row" onClick={() => { setOpen(false); onOpen(row.symbol); }} aria-label={`Open ${row.symbol} chart`}>
+        {ordered.length ? <div className="home-pair-list">{ordered.map(row => <button key={row.symbol} type="button" className="home-pair-row" onClick={() => { leavePanel(); onOpen(row.symbol); }} aria-label={`Open ${row.symbol} chart`}>
           <StockLogo symbol={row.symbol} size={28} />
           <span className="home-pair-name"><b>{row.symbol}</b><small>{row.name}</small><small className="home-pair-vol">{row.volume > 0 ? `Vol ${volumeLabel(row.volume)}` : "—"}</small></span>
           <span className="home-pair-quote"><strong>{price.format(row.price)}</strong><em className={row.change < 0 ? "down" : "up"}>{percent(row.change)}</em></span>

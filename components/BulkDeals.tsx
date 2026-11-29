@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { dealValue, groupDeals, type Deal } from "@/lib/bulk-deals";
 import { StockLogo } from "@/components/StockLogo";
+import { useScreenField, useWorkspacePanel } from "./WorkspaceNavigation";
 import { useTransientBack } from "./useTransientBack";
 
 const TABS = ["All", "Bulk", "Block"] as const;
@@ -19,10 +20,10 @@ export function BulkDeals({ onOpen }: { onOpen: (symbol: string) => void }) {
   const [rows, setRows] = useState<Deal[] | null>(null);
   const [date, setDate] = useState("");
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("All");
+  const { open, setOpen, leavePanel, managed } = useWorkspacePanel("home.deals.open");
+  const [tab, setTab] = useScreenField<(typeof TABS)[number]>("home.deals.tab", "All");
   const [openSymbol, setOpenSymbol] = useState<string | null>(null);
-  useTransientBack(open, () => setOpen(false));
+  useTransientBack(!managed && open, () => setOpen(false));
   useTransientBack(open && openSymbol !== null, () => setOpenSymbol(null));
   useEffect(() => {
     const controller = new AbortController();
@@ -72,13 +73,13 @@ export function BulkDeals({ onOpen }: { onOpen: (symbol: string) => void }) {
           const shown = openSymbol === group.symbol;
           return <section className="home-deal-group" key={group.symbol}>
             <div className="home-deal-symbol">
-              <button type="button" onClick={() => { setOpen(false); onOpen(group.symbol); }} aria-label={`Open ${group.symbol} chart`}>
+              <button type="button" onClick={() => { leavePanel(); onOpen(group.symbol); }} aria-label={`Open ${group.symbol} chart`}>
                 <StockLogo symbol={group.symbol} instrumentKey={logoKey(group.isin)} size={28} />
                 <span><b>{group.symbol}</b><small>{group.name}</small></span>
               </button>
               <button type="button" aria-expanded={shown} aria-label={shown ? `Hide ${group.symbol} deals` : `Show ${group.symbol} deals`} onClick={() => setOpenSymbol(shown ? null : group.symbol)}>{shown ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>
             </div>
-            {shown ? group.rows.map(row => <button key={`${row.client}:${row.side}:${row.kind}:${row.qty}:${row.price}`} type="button" className="home-deal-row" onClick={() => { setOpen(false); onOpen(row.symbol); }} aria-label={`Open ${row.symbol} chart`}>
+            {shown ? group.rows.map(row => <button key={`${row.client}:${row.side}:${row.kind}:${row.qty}:${row.price}`} type="button" className="home-deal-row" onClick={() => { leavePanel(); onOpen(row.symbol); }} aria-label={`Open ${row.symbol} chart`}>
               <span><b>{row.client}</b><small>{row.kind} {row.side}</small></span>
               <span><strong>{dealValue(row.value)}</strong><em className={row.side === "Buy" ? "up" : "down"}>{qty.format(row.qty)} @ {price.format(row.price)}</em></span>
             </button>) : null}

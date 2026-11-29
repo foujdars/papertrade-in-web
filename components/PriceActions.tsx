@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { isCurrencyFuture, currencyPrecision } from "@/lib/indian-futures";
 import { priceTaskError, priceTaskMatches, freshTaskQuote, type PriceRequest, type PriceTask } from "@/lib/price-actions";
 import { addPaperTradeNotification } from "@/lib/notification-center";
+import { useScreenField, useWorkspacePanel } from "./WorkspaceNavigation";
 import { useTransientBack } from "@/components/useTransientBack";
 import { AlarmClock, ArrowDown, ArrowUp, Check, CircleSlash, Clock3, Search, X, Activity, Pencil, Pause, Play, Trash2 } from "lucide-react";
 import { ModernSelect } from "./ModernSelect";
@@ -40,7 +41,7 @@ export function PriceActions({ request, onClose, onFill, onValidate, marketOpen,
   useEffect(() => {
     const open = (event: Event) => {
       const detail = (event as CustomEvent).detail;
-      if (detail?.instrument?.instrumentKey && Object.hasOwn(TECHNICAL_FRAMES, detail.timeframe)) { setManage(false); setEditingTechnical(undefined); onClose(); onOpenTechnical?.(detail.instrument, detail.timeframe); }
+      if (detail?.instrument?.instrumentKey && Object.hasOwn(TECHNICAL_FRAMES, detail.timeframe)) { leavePanel(); setEditingTechnical(undefined); onClose(); onOpenTechnical?.(detail.instrument, detail.timeframe); }
     };
     window.addEventListener("papertrade:open-technical-chart", open);
     return () => window.removeEventListener("papertrade:open-technical-chart", open);
@@ -50,9 +51,9 @@ export function PriceActions({ request, onClose, onFill, onValidate, marketOpen,
   const tasksRef = useRef(tasks);
   const callbacks = useRef({ onFill, marketOpen, intradayOpen, instrumentOpen, instrumentIntradayOpen, onNotice });
   callbacks.current = { onFill, marketOpen, intradayOpen, instrumentOpen, instrumentIntradayOpen, onNotice };
-  const [manage, setManage] = useState(false);
-  const [tab, setTab] = useState<"list" | "log">("list");
-  const [search, setSearch] = useState("");
+  const { open: manage, setOpen: setManage, leavePanel, managed } = useWorkspacePanel("alerts.open");
+  const [tab, setTab] = useScreenField<"list" | "log">("alerts.tab", "list");
+  const [search, setSearch] = useScreenField("alerts.search", "");
   const [filter, setFilter] = useState<"all" | "alert" | "order" | "technical">("all");
   const sheetRef = useRef<HTMLElement>(null);
   const [mode, setMode] = useState("alert");
@@ -74,7 +75,9 @@ export function PriceActions({ request, onClose, onFill, onValidate, marketOpen,
   useEffect(() => { onTasksChange?.(tasks); }, [tasks, onTasksChange]);
   useEffect(() => { if (request) { setMode(request.mode ?? "alert"); setPrice(request.price.toFixed(currencyPrecision(request.instrument.instrumentKey))); setQuantity(String(request.quantity ?? request.instrument.lotSize ?? 1)); setSide(request.side ?? "BUY"); setOrderType(request.orderType ?? "Limit"); setProduct(request.product ?? "DELIVERY"); setCondition(request.price >= request.instrument.price ? "above" : "below"); setError(""); } }, [request]);
   function dismiss() { if (editingTechnical) setEditingTechnical(undefined); else if (request) onClose(); else setManage(false); }
-  useTransientBack(Boolean(request || manage), dismiss);
+  useTransientBack(!managed && manage, () => setManage(false));
+  useTransientBack(Boolean(request), onClose);
+  useTransientBack(Boolean(editingTechnical), () => setEditingTechnical(undefined));
   useEffect(() => {
     if (!request && !manage) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -175,7 +178,7 @@ export function PriceActions({ request, onClose, onFill, onValidate, marketOpen,
   const activeCount = tasks.filter(t => t.status === "pending").length + technical.rules.filter(r => r.status === "active").length + globalActiveCount;
   const technicalForm = editingTechnical || (request && mode === "technical");
   const globalTechnical = Boolean(request && mode === "technical" && ['BTCUSD', 'ETHUSD'].includes(request.instrument.symbol) && request.instrument.instrumentKey === `DELTA|${request.instrument.symbol}`);
-  function openTechnicalChart(instrument: Instrument, frame: string) { setManage(false); setEditingTechnical(undefined); onClose(); onOpenTechnical?.(instrument, frame); }
+  function openTechnicalChart(instrument: Instrument, frame: string) { leavePanel(); setEditingTechnical(undefined); onClose(); onOpenTechnical?.(instrument, frame); }
   const matching = tasks.filter(t => (!homeFocus||t.id===homeFocus)&&(tab === "list" ? t.status === "pending" : t.status !== "pending") && (filter === "all" || t.kind === filter) && `${t.instrument.symbol} ${t.instrument.name} ${t.price} ${money(t.price)} ${t.condition} ${t.status} ${t.message ?? ""}`.toLowerCase().includes(search.toLowerCase().trim())).sort((a, b) => (b.completedAt ?? b.createdAt) - (a.completedAt ?? a.createdAt));
   return <>
     <GlobalAlerts owner={ownerId} symbol={globalTechnical ? request!.instrument.symbol : globalSymbol ?? 'BTCUSD'} visible={globalTechnical} host={globalAlertHost} embedded defaultTimeframe={timeframe} onActiveCount={setGlobalActiveCount} />

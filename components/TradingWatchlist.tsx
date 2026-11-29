@@ -1,4 +1,5 @@
 "use client";
+import { useScreenField } from "./WorkspaceNavigation";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, ChevronRight } from 'lucide-react';
@@ -73,7 +74,7 @@ async function notifyDivergence(instrument: Instrument, frame: TradingTimeframe,
 }
 
 function TradingScanBoard({ instruments, inputs, search, onOpen, scope, active }: Props & { inputs: Record<string, number>; scope: string }) {
-  const [timeframe, setTimeframe] = useState<TradingTimeframe>('5m');
+  const [timeframe, setTimeframe] = useScreenField<TradingTimeframe>("scanner.timeframe." + scope, "5m");
   const [scans, setScans] = useState<Partial<Record<TradingTimeframe, Scan>>>({});
   const [alertPermission, setAlertPermission] = useState(false);
   const scansRef = useRef(scans), controllerRef = useRef<AbortController | null>(null), lastCycleRef = useRef(0);

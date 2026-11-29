@@ -31,9 +31,9 @@ function NotificationIcon({ item }: { item: PaperTradeNotification }) {
   return <Activity size={17} />;
 }
 
-export function NotificationCenter({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) {
+export function NotificationCenter({ open, setOpen, onNavigate }: { open: boolean; setOpen: (open: boolean) => void; onNavigate?: (url: string) => boolean }) {
   const [items, setItems] = useState<PaperTradeNotification[]>([]);
-  useTransientBack(open, () => setOpen(false));
+  useTransientBack(open && !onNavigate, () => setOpen(false));
 
   useEffect(() => {
     const refresh = () => setItems(readPaperTradeNotifications());
@@ -79,8 +79,10 @@ export function NotificationCenter({ open, setOpen }: { open: boolean; setOpen: 
             {items.map((item) => <article key={item.id} className={`notification-item kind-${item.kind}`}>
               {item.kind === "trade" && item.symbol ? <StockLogo symbol={item.symbol} instrumentKey={item.instrumentKey} size={32} /> : <span className="notification-item-icon"><NotificationIcon item={item} /></span>}
               <div><b>{item.title}</b>{item.body ? <p>{item.body}</p> : null}<small>{formatNotificationTime(item.createdAt)} IST</small>
-                {item.url && <a className="notification-result-link" href={item.url}>{item.kind === "analysis" ? "Explore Analysis" : "View update"} <ExternalLink size={14}/></a>}
-                {item.timeframe && item.instrument && <button className="notification-result-link" onClick={() => { window.dispatchEvent(new CustomEvent("papertrade:open-technical-chart", { detail: { instrument: item.instrument, timeframe: item.timeframe } })); setOpen(false); }}>Open {item.timeframe} chart <ExternalLink size={14} /></button>}
+                {item.url && <a className="notification-result-link" href={item.url} onClick={event => {
+                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && onNavigate?.(item.url!)) event.preventDefault();
+                }}>{item.kind === "analysis" ? "Explore Analysis" : "View update"} <ExternalLink size={14}/></a>}
+                {item.timeframe && item.instrument && <button className="notification-result-link" onClick={() => { window.dispatchEvent(new CustomEvent("papertrade:open-technical-chart", { detail: { instrument: item.instrument, timeframe: item.timeframe } })); if (!onNavigate) setOpen(false); }}>Open {item.timeframe} chart <ExternalLink size={14} /></button>}
               </div>
             </article>)}
             {!items.length && <div className="notification-empty"><Bell size={28} /><b>No alerts yet</b><span>Stop-loss, target, portfolio and market-session alerts will appear here.</span></div>}

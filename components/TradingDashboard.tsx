@@ -15,7 +15,9 @@ import { TradeReviewDialog } from "./TradeReviewDialog";
 import { StockLogo, StockLogoProvider } from "@/components/StockLogo";
 import { TradeDeleteDialog } from "@/components/TradeDeleteDialog";
 import { LongPressTradeRow } from "@/components/LongPressTradeRow";
-import { TRANSIENT_BACK_EVENT, useTransientBack, hasTransientBackLayer } from "@/components/useTransientBack";
+import { TRANSIENT_BACK_EVENT, hasTransientBackLayer, useTransientBack } from "@/components/useTransientBack";
+import { resumeAfterClosedLayer } from "@/lib/back-layers";
+import { WorkspaceNavigation, type WorkspaceFields } from "./WorkspaceNavigation";
 import { useNavigationHistory } from "@/components/useNavigationHistory";
 import { prepareClosedTradeDeletion } from "@/lib/closed-trade-deletion";
 import { readChartTimeframe, saveChartTimeframe } from "@/lib/chart-timeframe-preference";
@@ -25,12 +27,12 @@ import { ModernSelect } from "./ModernSelect";
 import { startVisiblePolling } from "@/lib/visible-polling";
 
 import {
-  Activity, CalendarDays, Clock3, ChartNoAxesColumnIncreasing, ChartNoAxesCombined, BookOpenCheck, BriefcaseBusiness, Cable, CandlestickChart, Check, CheckCircle2, ChevronDown, ChevronRight, Cloud, Home, StepBack,
+  Activity, CalendarDays, Clock3, ChartNoAxesColumnIncreasing, ChartNoAxesCombined, BookOpenCheck, BriefcaseBusiness, Cable, CandlestickChart, Check, CheckCircle2, ChevronDown, ChevronRight, ArrowLeft, Cloud, Home, StepBack,
   Download, LineChart, LockKeyhole, Link2, Minus, Moon, Plus, ShieldCheck, Smartphone, Sun,
   LogOut, Mail, MessageCircle, Search, Send, Star, Target, Trash2, UserRound,
   TrendingDown, Bookmark, Percent, Trophy, WalletCards, X, Pencil,
 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { Activity as RetainedView, Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { App as CapacitorApp } from "@capacitor/app";
@@ -216,10 +218,13 @@ type UiDensity = "comfortable" | "compact";
 type PnlHistoryFilter = ClosedTradeOutcome | "breakeven";
 const DEFAULT_HOME_CARDS: HomeCardPreferences = { market: true, recent: true, portfolio: true };
 
-type ChartHistorySnapshot = {
-  instrument: Instrument;
-  timeframe: string;
-};
+const scrollPanels = [
+  ".home-dashboard-scroll", ".home-search-sheet-list", ".home-side-sheet", ".watchlist-panel",
+  ".trading-watchlist", ".instrument-list", ".market-discovery-panel", ".market-discovery-list",
+  ".fundamental-workspace", ".fa-table-scroll", ".pnl-modal", ".pnl-trade-list", ".positions-list",
+  ".holdings-modal", ".orders-modal", ".option-sheet-list", ".chain-grid-scroll", ".futures-contracts",
+] as const;
+const scrollSelector = scrollPanels.join(",");
 
 type FnoWorkspaceSnapshot = {
   option: Instrument;
@@ -431,6 +436,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const userPreferenceKey = `${UI_PREFERENCES_STORAGE_KEY}:${user?.id ?? "guest"}`;
   const [selected, setSelected] = useState<Instrument>(instruments[0]);
   const [fundamentalsOpen, setFundamentalsOpen] = useState(false);
+  const [analysisVisited, setAnalysisVisited] = useState(false);
   const globalTrading = useGlobalTrading(user?.id ?? "guest", deltaSymbolFromInstrumentKey(selected.instrumentKey), deltaOptionSymbolFromInstrumentKey(selected.instrumentKey));
   const [globalTicketTab, setGlobalTicketTab] = useState<GlobalTicketTab>("Order");
   const [stockUniverse, setStockUniverse] = useState<Instrument[]>(instruments);
@@ -541,7 +547,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const [balance, setBalance] = useState(1000000);
   const [showApi, setShowApi] = useState(false);
   const [homeOpen, setHomeOpen] = useState(true);
-  const [homeVisit, setHomeVisit] = useState(0);
+  const [fields, setFields] = useState<WorkspaceFields>({});
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [holdingsOpen, setHoldingsOpen] = useState(false);
@@ -623,14 +629,36 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
             : workspaceMode;
   const marketNavigationActive = activeNavigationSection === "markets" || activeNavigationSection === "watchlist";
   const navigationSnapshot = useCallback(() => {
-    const selectors = ['.home-dashboard-scroll', '.watchlist-panel', '.trading-watchlist', '.instrument-list', '.market-discovery-panel', '.fundamental-workspace', '.pnl-trade-list'];
-    const scroll = Object.fromEntries(selectors.map(selector => [selector, document.querySelector(selector)?.scrollTop ?? 0]));
-    return { section: activeNavigationSection, group: marketsInitialGroup, scroll, instrument: selected, timeframe, chartHistory, workspaceMode, spotInstrument, fnoUnderlying, fnoFutureInstrument, fnoTopMode, fnoListOpen, watchlist, search, pnlTab, pnlScope, pnlDrill, pnlHistoryFilter, pnlHistoryOnly, selectedPnlDateKey };
-  }, [activeNavigationSection, marketsInitialGroup, selected, timeframe, chartHistory, workspaceMode, spotInstrument, fnoUnderlying, fnoFutureInstrument, fnoTopMode, fnoListOpen, watchlist, search, pnlTab, pnlScope, pnlDrill, pnlHistoryFilter, pnlHistoryOnly, selectedPnlDateKey]);
-  const navigationHistory = useNavigationHistory<ReturnType<typeof navigationSnapshot>>((saved) => {
+    const scroll = Object.fromEntries(scrollPanels.flatMap(selector => {
+      const panel = document.querySelector(selector);
+      return panel?.getClientRects().length ? [[selector, panel.scrollTop]] : [];
+    })) as Record<string, number>;
+    return { owner: user?.id ?? "guest", fields, notificationsOpen, accountOpen, positionsOpen, optionChainOpen, deltaOptionListOpen, futuresScope, watchlistLimit, section: activeNavigationSection, group: marketsInitialGroup, scroll, instrument: selected, timeframe, chartHistory, workspaceMode, spotInstrument, fnoUnderlying, fnoFutureInstrument, fnoTopMode, fnoListOpen, watchlist, search, pnlTab, pnlScope, pnlDrill, pnlHistoryFilter, pnlHistoryOnly, selectedPnlDateKey };
+  }, [user?.id, fields, notificationsOpen, accountOpen, positionsOpen, optionChainOpen, deltaOptionListOpen, futuresScope, watchlistLimit, activeNavigationSection, marketsInitialGroup, selected, timeframe, chartHistory, workspaceMode, spotInstrument, fnoUnderlying, fnoFutureInstrument, fnoTopMode, fnoListOpen, watchlist, search, pnlTab, pnlScope, pnlDrill, pnlHistoryFilter, pnlHistoryOnly, selectedPnlDateKey]);
+  const pendingFno = useRef<AbortController | null>(null);
+  function cancelPendingFno() {
+    if (!pendingFno.current) return;
+    pendingFno.current.abort();
+    pendingFno.current = null;
+    setOpeningUnderlyingKey("");
+    setFnoSwitchingOption(false);
+  }
+  const scrollRestoreFrame = useRef(0);
+  const restoreNavigation = (saved: ReturnType<typeof navigationSnapshot>) => {
+    if ((saved.owner ?? "guest") !== (user?.id ?? "guest")) return;
+    cancelPendingFno();
+    pendingChartRestoreRef.current = null;
     openNavigationSection(saved.section, false);
+    setFields(saved.fields ?? {});
+    setNotificationsOpen(Boolean(saved.notificationsOpen));
+    setAccountOpen(Boolean(saved.accountOpen));
+    setPositionsOpen(Boolean(saved.positionsOpen));
+    setOptionChainOpen(Boolean(saved.optionChainOpen));
+    setDeltaOptionListOpen(Boolean(saved.deltaOptionListOpen));
+    setFuturesScope(saved.futuresScope ?? null);
+    setWatchlistLimit(saved.watchlistLimit ?? 60);
     setMarketsInitialGroup(saved.group);
-    pendingTradingHistory.current = saved.chartHistory;
+    pendingTradingHistory.current = selected.instrumentKey !== saved.instrument.instrumentKey ? saved.chartHistory : undefined;
     setChartHistory(saved.chartHistory);
     setSelected(saved.instrument); setTimeframe(saved.timeframe);
     setWorkspaceMode(saved.workspaceMode); setSpotInstrument(saved.spotInstrument);
@@ -639,20 +667,92 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     setWatchlist(saved.watchlist); setSearch(saved.search);
     setPnlTab(saved.pnlTab); setPnlScope(saved.pnlScope); setPnlDrill(saved.pnlDrill);
     setPnlHistoryFilter(saved.pnlHistoryFilter); setPnlHistoryOnly(saved.pnlHistoryOnly); setSelectedPnlDateKey(saved.selectedPnlDateKey);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      for (const [selector, top] of Object.entries(saved.scroll)) {
+    cancelAnimationFrame(scrollRestoreFrame.current);
+    const pending = Object.entries(saved.scroll ?? {});
+    const deadline = performance.now() + 650;
+    const restoreScroll = () => {
+      for (let index = pending.length - 1; index >= 0; index--) {
+        const [selector, offset] = pending[index];
         const panel = document.querySelector(selector);
-        if (panel) panel.scrollTop = top;
+        if (!panel) continue;
+        panel.scrollTop = offset;
+        if (Math.abs(panel.scrollTop - offset) < 1) pending.splice(index, 1);
       }
-    }));
-  });
-  const navigationHistoryRef = useRef(navigationHistory); navigationHistoryRef.current = navigationHistory;
-  function rememberWatchlistLocation() { navigationHistory.remember(navigationSnapshot()); }
+      if (pending.length && performance.now() < deadline) scrollRestoreFrame.current = requestAnimationFrame(restoreScroll);
+    };
+    scrollRestoreFrame.current = requestAnimationFrame(restoreScroll);
+  };
+  const navigationHistory = useNavigationHistory(restoreNavigation);
+  const navigationHistoryRef = useRef(navigationHistory);
+  function screenName() {
+    if (notificationsOpen) return "Notifications";
+    if (accountOpen) return "Your profile";
+    if (futuresScope) return futuresScope.label ? futuresScope.label + " futures" : "Trade futures";
+    if (positionsOpen) return "Open positions";
+    if (optionChainOpen || deltaOptionListOpen) return (selected.underlyingSymbol || selected.symbol) + " option chain";
+    if (fields["alerts.open"]) return "Alerts";
+    switch (activeNavigationSection) {
+      case "home":
+        if (fields["home.searchOpen"]) return "Market search";
+        if (fields["home.deals.open"]) return "Bulk & block deals";
+        if (fields["home.equity.open"]) return "Equity market watch";
+        if (fields["home.movers.open"]) return "Market movers";
+        if (fields["home.market"] === "india") {
+          if (fields["home.tab"] === "breadth") return "Breadth & sectors";
+          if (fields["home.tab"] === "flows") return "Flows & deals";
+          if (fields["home.tab"] === "derivatives") return "F&O insights";
+          return "Indian markets";
+        }
+        if (fields["home.market"] === "global") {
+          if (fields["home.directory"] === "commodities") return "Gold & silver";
+          if (fields["home.directory"] === "options") return "Crypto options";
+          return "Crypto";
+        }
+        return "Portfolio overview";
+      case "trade": return selected.symbol + " chart";
+      case "fno": return fnoListOpen ? "F&O lists" : selected.symbol + " chart";
+      case "watchlist": return "Watchlist";
+      case "markets": return marketsInitialGroup === "INVESTMENT" ? "Investment scanners" : "Trading scanners";
+      case "holdings": return "Holdings";
+      case "orders": return "Orders";
+      case "pnl": return pnlHistoryOnly || pnlTab === "trades" ? "Trade history" : pnlTab === "insights" ? "P&L insights" : "P&L";
+      case "fundamentals": return fields["analysis.view"] === "peers" ? "Peer comparison" : fields["analysis.view"] === "rank" ? "Top stocks" : "Fundamental analysis";
+    }
+  }
+  const currentScreenName = screenName();
+  const backTitle = "Back to " + navigationHistory.backLabel;
+  useEffect(() => { document.title = currentScreenName + " · PaperTrade IN"; }, [currentScreenName]);
+  function rememberLocation() {
+    cancelAnimationFrame(scrollRestoreFrame.current);
+    cancelPendingFno();
+    navigationHistory.remember(navigationSnapshot(), currentScreenName);
+  }
+  const initializedHistory = useRef(false);
   useEffect(() => {
-    if (!chartPreferencesReady) return;
+    if (!chartPreferencesReady || !uiPreferencesReady) return;
+    if (!initializedHistory.current) {
+      initializedHistory.current = true;
+      if (resumeAfterClosedLayer()) return;
+      const saved = window.history.state?.papertradeNavigation?.snapshot;
+      if (saved?.owner === (user?.id ?? "guest")) {
+        restoreNavigation(saved);
+        return;
+      }
+    }
     const snapshot = navigationSnapshot();
     navigationHistory.update(snapshot, activeNavigationSection !== 'home' ? { ...snapshot, section: 'home' } : undefined);
-  }, [chartPreferencesReady, activeNavigationSection, navigationSnapshot, navigationHistory]);
+  }, [chartPreferencesReady, uiPreferencesReady, activeNavigationSection, navigationSnapshot, navigationHistory]);
+  useEffect(() => {
+    if (!chartPreferencesReady || !uiPreferencesReady) return;
+    let timer: number | undefined;
+    const saveScroll = (event: Event) => {
+      if (!(event.target instanceof Element) || !event.target.matches(scrollSelector)) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => navigationHistory.update(navigationSnapshot()), 120);
+    };
+    document.addEventListener("scroll", saveScroll, true);
+    return () => { window.clearTimeout(timer); document.removeEventListener("scroll", saveScroll, true); };
+  }, [chartPreferencesReady, uiPreferencesReady, navigationSnapshot, navigationHistory]);
   useTransientBack(sidebarOpen && Boolean(search), () => { setSearch(''); setWatchlistLimit(60); });
   useTransientBack(watchlistPickerOpen, () => setWatchlistPickerOpen(false));
   const replayOnChart = Boolean(replayInstrument && activeNavigationSection === "trade" && selected.instrumentKey === replayInstrument.instrumentKey && selected.assetType !== "OPTION");
@@ -671,10 +771,8 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const autoSquareOffRepairInFlightRef = useRef(false);
   const lastFnoWorkspaceRef = useRef<FnoWorkspaceSnapshot | null>(null);
   const instrumentUniverseLoadRef = useRef({ loaded: false, lastRefreshAt: 0, lastForcedAt: 0 });
-  const exitBackDeadlineRef = useRef(0);
-  const exitBackToastTimerRef = useRef<number | null>(null);
   const activeNavigationSectionRef = useRef<NavigationSection>(activeNavigationSection);
-  const returnToTradeFromBackRef = useRef<() => void>(() => undefined);
+
 
   const closeFnoWorkspace = useCallback(() => {
     let saved: { instrument?: Instrument; timeframe?: string; fnoUnderlying?: FnoUnderlying } = {};
@@ -701,35 +799,10 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     window.history.replaceState(window.history.state, "", url);
   }, [timeframe]);
 
-  const returnToTradeFromBack = useCallback(() => {
-    // A restored Watchlist has no in-session trail yet: its parent is the
-    // Watchlist scanner screen, not an unrelated jump straight to Home.
-    if (activeNavigationSectionRef.current === 'watchlist') {
-      setSidebarOpen(false); setHomeOpen(false); setMarketsOpen(true);
-      return;
-    }
-    setTradeSelection(null);
-    setPendingDeleteIds(null);
-    setHomeOpen(true);
-    setSidebarOpen(false);
-    setPositionsOpen(false);
-    setHoldingsOpen(false);
-    setOrdersOpen(false);
-    setMarketsOpen(false);
-    setPnlOpen(false);
-    setFundamentalsOpen(false);
-    setFnoListOpen(false);
-    setOptionChainOpen(false);
-    setOrderSheetOpen(false);
-    setFnoTradeDockOpen(false);
-    if (selected.assetType === "OPTION" && spotInstrument) closeFnoWorkspace();
-    else setWorkspaceMode("trade");
-  }, [closeFnoWorkspace, selected.assetType, spotInstrument]);
-
   useEffect(() => {
     activeNavigationSectionRef.current = activeNavigationSection;
-    returnToTradeFromBackRef.current = returnToTradeFromBack;
-  }, [activeNavigationSection, returnToTradeFromBack]);
+  }, [activeNavigationSection]);
+  useEffect(() => () => { pendingFno.current?.abort(); cancelAnimationFrame(scrollRestoreFrame.current); }, []);
 
   useEffect(() => {
     if (selected.assetType !== "OPTION" || !spotInstrument) return;
@@ -775,6 +848,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     // Switching accounts must pause writes before the new user's preferences load.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setUiPreferencesReady(false);
+    setFields({});
     const restore = window.setTimeout(() => {
       try {
         const saved = JSON.parse(localStorage.getItem(userPreferenceKey) ?? "{}") as {
@@ -894,8 +968,8 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       }
       if (savedChart.fnoTopMode) setFnoTopMode(savedChart.fnoTopMode);
       const requestedScreen = params.get("screen");
-      if (requestedScreen === "pnl" || requestedScreen === "fundamentals") {
-        openNavigationSection(requestedScreen);
+      if (requestedScreen === "pnl" || requestedScreen === "fundamentals" || requestedScreen === "trade" || normalizedQuerySymbol) {
+        openNavigationSection(requestedScreen === "pnl" || requestedScreen === "fundamentals" ? requestedScreen : "trade", false);
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete("screen");
         window.history.replaceState(window.history.state, "", cleanUrl);
@@ -934,22 +1008,9 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
 
     void CapacitorApp.addListener("backButton", () => {
       if (!window.dispatchEvent(new Event(TRANSIENT_BACK_EVENT, { cancelable: true }))) return;
-      if (navigationHistoryRef.current.back()) {
-        exitBackDeadlineRef.current = 0;
-        if (exitBackToastTimerRef.current !== null) window.clearTimeout(exitBackToastTimerRef.current);
-        setToast(''); return;
-      }
+      if (navigationHistoryRef.current.back()) return;
       if (activeNavigationSectionRef.current !== "home") {
-        exitBackDeadlineRef.current = 0;
-        if (exitBackToastTimerRef.current !== null) window.clearTimeout(exitBackToastTimerRef.current);
-        returnToTradeFromBackRef.current();
-        setToast("");
-        return;
-      }
-      if (!window.dispatchEvent(new CustomEvent("papertrade:home-back", { cancelable: true }))) {
-        exitBackDeadlineRef.current = 0;
-        if (exitBackToastTimerRef.current !== null) window.clearTimeout(exitBackToastTimerRef.current);
-        setToast("");
+        openNavigationSection("home", false);
         return;
       }
       void CapacitorApp.exitApp();
@@ -963,33 +1024,6 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       if (nativeListener) void nativeListener.remove();
     };
   }, [isAndroidApp]);
-
-  useEffect(() => () => {
-    if (exitBackToastTimerRef.current !== null) window.clearTimeout(exitBackToastTimerRef.current);
-  }, []);
-
-  useEffect(() => {
-    if (workspaceMode === "fno") return;
-    const restorePreviousChart = (event: PopStateEvent) => {
-      if (hasTransientBackLayer() || event.defaultPrevented) return;
-      const snapshot = event.state?.papertradeChart as ChartHistorySnapshot | undefined;
-      if (!snapshot?.instrument?.instrumentKey || !isSupportedMarketInstrument(snapshot.instrument)) return;
-      setHomeOpen(false); setFundamentalsOpen(false);
-      setHoldingsOpen(false); setOrdersOpen(false); setMarketsOpen(false); setPnlOpen(false);
-      setSelected(snapshot.instrument);
-      setTimeframe(snapshot.timeframe);
-      setWorkspaceMode("trade");
-      setSpotInstrument(null);
-      setFnoUnderlying(null);
-      setFnoFutureInstrument(null);
-      setFnoTopMode("SPOT");
-      setOptionChainOpen(false);
-      setFnoTradeDockOpen(false);
-      setSidebarOpen(false);
-    };
-    window.addEventListener("popstate", restorePreviousChart);
-    return () => window.removeEventListener("popstate", restorePreviousChart);
-  }, [timeframe, workspaceMode]);
 
   useEffect(() => {
     if (!chartPreferencesReady) return;
@@ -1976,7 +2010,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const chartPnlText = selectedDeltaSymbol || selectedDeltaOption ? formatUsd(chartPnl) : `${chartPnl >= 0 ? "+" : ""}${formatInr(chartPnl)}`;
   function openChartPositions() {
     if (selectedDeltaSymbol || selectedDeltaOption) { setGlobalTicketTab("Positions"); setOrderSheetOpen(true); setDesktopOrderPanelOpen(true); }
-    else setPositionsOpen(true);
+    else openPositionsPage();
   }
   const intradayStatusMessage = selectedSessionStatus.isOpen && !intradayOrdersAllowed
     ? "Intraday entry is closed for this session’s auto square-off window"
@@ -2083,23 +2117,19 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const visiblePnlSessions = useMemo(() => new Map(showPnlHistory ? pnlSessions(pnlReportingTrades(visiblePnlTrades, pnlScope.asset === "all")).map(s => [s.day, s]) : []), [visiblePnlTrades, pnlScope.asset, showPnlHistory]);
   const tradeSelectionScope = `${pnlOpen}:${selectedPnlDateKey}:${pnlHistoryFilter}:${JSON.stringify(pnlScope)}:${pnlDrill?.label ?? ""}:${pnlTab}`;
   const selectingTrades = tradeSelection?.scope === tradeSelectionScope;
-  useTransientBack(Boolean(pnlDrill && pnlOpen), () => { setPnlDrill(null); setPnlTab("overview"); });
   useTransientBack(Boolean(selectedPnlDateKey && pnlOpen), () => setSelectedPnlDateKey(null));
-  useTransientBack(Boolean(pnlTradeMenuId && pnlOpen), () => setPnlTradeMenuId(null));
   useTransientBack(Boolean(selectingTrades && pnlOpen), () => setTradeSelection(null));
   useTransientBack(Boolean(pendingDeleteIds && pnlOpen), () => setPendingDeleteIds(null));
   useTransientBack(showTradeSymbols, () => setShowTradeSymbols(false));
-  useTransientBack(orderSheetOpen, () => setOrderSheetOpen(false));
+  useTransientBack(orderSheetOpen || desktopTicketOpen, () => { setOrderSheetOpen(false); setDesktopTicketOpen(false); });
+  useTransientBack(desktopChartWatchlistOpen, () => setDesktopChartWatchlistOpen(false));
   useTransientBack(riskSizingOpen, () => setRiskSizingOpen(false));
-  useTransientBack(positionsOpen, () => setPositionsOpen(false));
-  useTransientBack(optionChainOpen, () => setOptionChainOpen(false));
   useTransientBack(fnoTradeDockOpen, () => setFnoTradeDockOpen(false));
   useTransientBack(showApi, () => setShowApi(false));
   useTransientBack(fundsOpen, () => setFundsOpen(false));
   useTransientBack(downloadOpen, () => setDownloadOpen(false));
   useTransientBack(feedbackOpen, () => setFeedbackOpen(false));
-  useTransientBack(accountOpen && !accountDeleteArmed, () => { setAccountOpen(false); setAccountDeleteArmed(false); });
-  useTransientBack(accountOpen && accountDeleteArmed, () => setAccountDeleteArmed(false));
+  useTransientBack(accountOpen && accountDeleteArmed, () => { if (accountDeleteWorking) return false; setAccountDeleteArmed(false); });
   const selectedTradeIds = selectingTrades ? visiblePnlTrades.filter((trade) => tradeSelection.ids.includes(trade.id)).map((trade) => trade.id) : [];
   const selectingGlobalTrades = selectedTradeIds.length ? selectedTradeIds[0].startsWith('global:') : pnlScope.asset === 'global';
   const selectablePnlTrades = visiblePnlTrades.filter(trade => isGlobalPnlTrade(trade) === selectingGlobalTrades);
@@ -2621,11 +2651,11 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   }
 
   function openFuturesForUnderlying(underlying: FnoUnderlying) {
-    setFuturesScope({ market: "india", rootKey: underlying.instrumentKey, label: underlying.symbol });
+    showFutures({ market: "india", rootKey: underlying.instrumentKey, label: underlying.symbol });
   }
 
   function openFuturesForChart() {
-    setFuturesScope({ market: selected.exchange === "DELTA" ? "global" : "india", rootKey: chartFuturesRoot, label: selected.underlyingSymbol ?? selected.symbol });
+    showFutures({ market: selected.exchange === "DELTA" ? "global" : "india", rootKey: chartFuturesRoot, label: selected.underlyingSymbol ?? selected.symbol });
   }
 
   function openContractTicket(item: Instrument, side: "BUY" | "SELL") {
@@ -2642,10 +2672,13 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   }
 
   function chooseTradeInstrument(item: Instrument) {
+    setPositionsOpen(false);
+    setOptionChainOpen(false);
+    setFuturesScope(null);
     setDeltaOptionListOpen(false);
     setDesktopChartWatchlistOpen(false);
     setResearchDraft(null);
-    if (activeNavigationSection !== "trade" || selected.instrumentKey !== item.instrumentKey) rememberWatchlistLocation();
+    if (activeNavigationSection !== "trade" || selected.instrumentKey !== item.instrumentKey || positionsOpen || optionChainOpen || deltaOptionListOpen || futuresScope) rememberLocation();
     const quote = marketQuotes[item.instrumentKey] ?? marketQuotes[item.symbol];
     const price = quote?.lastPrice ?? 0;
     const nextInstrument = { ...item, price: price > 0 ? price : 0 };
@@ -2705,12 +2738,15 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   }
 
   async function openFnoUnderlying(underlying: FnoUnderlying) {
-    if (openingUnderlyingKey) return;
+    if (pendingFno.current) return;
+    const controller = new AbortController();
+    pendingFno.current = controller;
     setOpeningUnderlyingKey(underlying.instrumentKey);
     setToast(`Opening ${underlying.symbol} spot and option charts…`);
     try {
-      const expiries = await loadOptionExpiries(underlying);
-      const rows = await loadOptionChain(underlying, expiries[0]);
+      const expiries = await loadOptionExpiries(underlying, controller.signal);
+      const rows = await loadOptionChain(underlying, expiries[0], controller.signal);
+      if (controller.signal.aborted) return;
       const atmRow = nearestAtmRow(rows);
       const contract = defaultOptionSide(atmRow);
       if (!atmRow || !contract) throw new Error("No live ATM option contract is available for this symbol.");
@@ -2725,27 +2761,31 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       setOptionSplitPercent(50);
       setToast(`${underlying.symbol} opened with the nearest ATM ${contract.optionType}.`);
     } catch (error) {
+      if (controller.signal.aborted) return;
       setFnoUnderlying(null);
       setFnoFutureInstrument(null);
       setToast(error instanceof Error ? error.message : "Unable to open this F&O symbol.");
     } finally {
-      setOpeningUnderlyingKey("");
+      if (pendingFno.current === controller) { pendingFno.current = null; setOpeningUnderlyingKey(""); }
     }
   }
 
   async function toggleFnoOptionType() {
-    if (!activeFnoUnderlying || !selected.expiry || !selected.strikePrice || fnoSwitchingOption) return;
+    if (!activeFnoUnderlying || !selected.expiry || !selected.strikePrice || pendingFno.current) return;
+    const controller = new AbortController();
+    pendingFno.current = controller;
     setFnoSwitchingOption(true);
     try {
-      const rows = await loadOptionChain(activeFnoUnderlying, selected.expiry);
+      const rows = await loadOptionChain(activeFnoUnderlying, selected.expiry, controller.signal);
+      if (controller.signal.aborted) return;
       const row = rows.find((item) => item.strikePrice === selected.strikePrice);
       const contract = selected.optionType === "CE" ? row?.put : row?.call;
       if (!row || !contract || contract.marketData.ltp <= 0) throw new Error("The matching Call/Put contract is unavailable.");
       chooseOptionTradeInstrument(optionToInstrument(contract, row, activeFnoUnderlying), underlyingToInstrument(activeFnoUnderlying, row.underlyingSpotPrice));
     } catch (error) {
-      setToast(error instanceof Error ? error.message : "Unable to switch the option contract.");
+      if (!controller.signal.aborted) setToast(error instanceof Error ? error.message : "Unable to switch the option contract.");
     } finally {
-      setFnoSwitchingOption(false);
+      if (pendingFno.current === controller) { pendingFno.current = null; setFnoSwitchingOption(false); }
     }
   }
 
@@ -2850,6 +2890,8 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   }
 
   function openPositionChart(symbol: string) {
+    const instrument = tradingUniverse.find((item) => item.symbol === symbol);
+    if (!instrument) { setToast("This instrument is unavailable."); return; }
     openNavigationSection("trade");
     setSidebarOpen(false);
     setPositionsOpen(false);
@@ -2857,8 +2899,6 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     setOrdersOpen(false);
     setMarketsOpen(false);
     setPnlOpen(false);
-    const instrument = tradingUniverse.find((item) => item.symbol === symbol);
-    if (!instrument) return;
     chooseTradeInstrument(instrument);
     if (instrument.assetType === "OPTION" && instrument.underlyingKey) {
       setWorkspaceMode("fno");
@@ -2915,18 +2955,45 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     setOrderSheetOpen(true);
   }
 
+  function openPositionsPage() {
+    if (positionsOpen) return;
+    rememberLocation();
+    setPositionsOpen(true);
+  }
+
+  function showFutures(scope: FuturesScope) {
+    rememberLocation();
+    setFuturesScope(scope);
+    setFields(current => ({ ...current, "futures.query": "", "futures.group": "All", "futures.limit": 35 }));
+  }
+
+  function showOptionChain(delta = false) {
+    rememberLocation();
+    if (delta) setDeltaOptionListOpen(true);
+    else setOptionChainOpen(true);
+  }
+
   function closeNavigationPage() {
     if (!navigationHistory.back()) openNavigationSection("home", false);
   }
 
   function openNavigationSection(section: NavigationSection, remember = true) {
+    setNotificationsOpen(false);
+    setAccountOpen(false);
+    if (section === "fundamentals") setAnalysisVisited(true);
     setFundamentalsOpen(section === "fundamentals");
-    if (remember && section !== activeNavigationSection) {
-      rememberWatchlistLocation();
+    if (remember && (section !== activeNavigationSection || notificationsOpen || accountOpen || positionsOpen || optionChainOpen || deltaOptionListOpen || futuresScope || (section === "home" && fields["home.market"] && fields["home.market"] !== "all"))) {
+      rememberLocation();
     }
     setOptionChainOpen(false);
+    setDeltaOptionListOpen(false);
+    setFuturesScope(null);
+    setOrderSheetOpen(false);
+    setDesktopTicketOpen(false);
+    setDesktopChartWatchlistOpen(false);
+    setFnoTradeDockOpen(false);
     if (section === "home") {
-      setHomeVisit(visit => visit + 1);
+      if (remember) setFields(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith("home."))));
       setHomeOpen(true);
       setSidebarOpen(false); setPositionsOpen(false); setHoldingsOpen(false); setOrdersOpen(false); setMarketsOpen(false); setPnlOpen(false);
       setFnoListOpen(false); setOptionChainOpen(false); setOrderSheetOpen(false); setFnoTradeDockOpen(false);
@@ -2936,7 +3003,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     if (section === "trade") {
       setSidebarOpen(false); setPositionsOpen(false); setHoldingsOpen(false); setOrdersOpen(false); setMarketsOpen(false); setPnlOpen(false);
       setFnoListOpen(false);
-      if (selected.assetType === "OPTION" && spotInstrument) closeFnoWorkspace();
+      if (remember && selected.assetType === "OPTION" && spotInstrument) closeFnoWorkspace();
       else setWorkspaceMode("trade");
       return;
     }
@@ -3038,7 +3105,8 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   }, []);
 
   function closeAccountModal() {
-    setAccountOpen(false);
+    if (accountDeleteWorking) return;
+    if (!navigationHistory.back()) setAccountOpen(false);
     setAccountDeleteArmed(false);
     setAccountDeleteError("");
   }
@@ -3049,7 +3117,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     setAccountDeleteError("");
     try {
       await deleteAccount();
-      closeAccountModal();
+      setAccountOpen(false); setAccountDeleteArmed(false);
     } catch (deletionError) {
       setAccountDeleteError(deletionError instanceof Error ? deletionError.message : "Account deletion failed. Please try again.");
     } finally {
@@ -3077,7 +3145,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     instrument: selected, venue: selectedVenueLabel, expanded: showTradeSymbols,
     onToggle: () => setShowTradeSymbols(value => !value), compared: !!comparedSymbols.length,
     onCompare: () => { setShowTimeframeMenu(false); setShowChartFunctions(false); setShowChartStyleMenu(false); setShowComparePicker(true); },
-    onOptions: selectedDeltaOptions?.length ? () => setDeltaOptionListOpen(true) : openSilverOptions ?? (selectedFnoUnderlying?.optionContracts ? () => void openFnoUnderlying(selectedFnoUnderlying) : undefined),
+    onOptions: selectedDeltaOptions?.length ? () => showOptionChain(true) : openSilverOptions ?? (selectedFnoUnderlying?.optionContracts ? () => void openFnoUnderlying(selectedFnoUnderlying) : undefined),
     onFutures: hasChartFutures ? openFuturesForChart : undefined,
     optionsDisabled: openingUnderlyingKey === selectedFnoUnderlying?.instrumentKey, styled: chartStyle !== 'candles',
     onStyle: () => { setShowTimeframeMenu(false); setShowChartFunctions(false); setShowComparePicker(false); setShowChartStyleMenu(true); },
@@ -3085,6 +3153,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     onChoose: chooseTradeInstrument, venueLabel: instrumentVenueLabel,
   };
   return (
+    <WorkspaceNavigation.Provider value={{ fields, setFields, remember: rememberLocation, back: navigationHistory.back }}>
     <StockLogoProvider instruments={tradingUniverse}>
     <OptionDeskContext.Provider value={{ owner: walletOwner, available: { INR: paperDataReady ? balance : null, USD: globalTrading.account ? availablePerpCash(globalTrading.account) : null },
       tradeDelta: tradeDeltaFromChain, placeBasket: submitOptionBasket, reviewBasket: order => processOptionBasket(order, "review"), openIndianOrder: setChainOrder, chartMcx: item => {
@@ -3094,7 +3163,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     <main className="terminal-shell" data-theme={theme} data-density={uiDensity} data-motion={uiPreferencesReady && motionEnabled ? "full" : "reduced"} data-platform={isAndroidApp ? "android" : "web"} data-desktop-cleanup={desktopBrowser ? "true" : undefined} data-section={desktopBrowser && positionsOpen ? "positions" : activeNavigationSection}>
       {futuresScope && <FuturesTradeDialog scope={futuresScope} instruments={listedFutures} loading={pickerFeeds.includes(null)}
         onRetry={() => { setFuturesFeed({ india: null, global: null, mcx: null }); setFuturesRefresh(count => count + 1); }}
-        warning={pickerFeeds.filter(Boolean).join(" ")} onClose={() => setFuturesScope(null)} onTrade={(item, side) => {
+        warning={pickerFeeds.filter(Boolean).join(" ")} onClose={closeNavigationPage} onTrade={(item, side) => {
           const now = new Date();
           if (!isListedFuture(item, indiaDateKey(now), now.getTime())) { setToast("This contract has expired."); return; }
           setFuturesScope(null); openContractTicket(item, side);
@@ -3105,20 +3174,23 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       <SessionOpenAlerts />
       <PaperTradeToneListener />
       <VolumeShockerAlerts instruments={volumeShockerWatch} />
-      <PriceActions key={user?.id ?? "local"} ownerId={user?.id ?? "local"} globalSymbol={selectedDeltaSymbol} request={priceRequest} onClose={() => setPriceRequest(null)} onFill={fillPriceOrder} onValidate={validateQueuedPriceOrder} marketOpen={paperDataReady && marketStatus.isOpen} instrumentOpen={i => paperDataReady && instrumentSession(i).isOpen} instrumentIntradayOpen={i => instrumentSession(i).isOpen && getNseMarketStatus().minutesFromMidnight < instrumentCutoff(i)} intradayOpen={intradayOrdersAllowed} onNotice={setToast} onTasksChange={setPriceTasks} onHomeAlertsChange={setHomeAlerts} homeAlertRequest={homeAlertRequest} timeframe={timeframe} onOpenTechnical={(instrument, frame) => { setHomeOpen(false); setFnoListOpen(false); setHoldingsOpen(false); setOrdersOpen(false); setMarketsOpen(false); setPnlOpen(false); setWorkspaceMode("trade"); chooseTradeInstrument(instrument); setTimeframe(frame); }} onCreateAlert={() => setPriceRequest({ instrument: selected, price: verifiedLivePrice ?? selected.price, mode: "alert" })} triggerHost={activeNavigationSection === "fno" ? fnoPriceActionsHost : priceActionsHost} visible={activeNavigationSection === "trade" || activeNavigationSection === "fno"} />
+      <PriceActions key={user?.id ?? "local"} ownerId={user?.id ?? "local"} globalSymbol={selectedDeltaSymbol} request={priceRequest} onClose={() => setPriceRequest(null)} onFill={fillPriceOrder} onValidate={validateQueuedPriceOrder} marketOpen={paperDataReady && marketStatus.isOpen} instrumentOpen={i => paperDataReady && instrumentSession(i).isOpen} instrumentIntradayOpen={i => instrumentSession(i).isOpen && getNseMarketStatus().minutesFromMidnight < instrumentCutoff(i)} intradayOpen={intradayOrdersAllowed} onNotice={setToast} onTasksChange={setPriceTasks} onHomeAlertsChange={setHomeAlerts} homeAlertRequest={homeAlertRequest} timeframe={timeframe} onOpenTechnical={(instrument, frame) => { openNavigationSection("trade"); chooseTradeInstrument(instrument); setTimeframe(frame); }} onCreateAlert={() => setPriceRequest({ instrument: selected, price: verifiedLivePrice ?? selected.price, mode: "alert" })} triggerHost={activeNavigationSection === "fno" ? fnoPriceActionsHost : priceActionsHost} visible={activeNavigationSection === "trade" || activeNavigationSection === "fno"} />
       <header className="topbar">
-        <Brand onClick={() => openNavigationSection("home")} />
+        {desktopBrowser && navigationHistory.backLabel ? <div className="brand brand-navigation">
+          <button type="button" className="brand-back" aria-label={hasTransientBackLayer() ? "Go back" : backTitle} title={hasTransientBackLayer() ? "Go back" : backTitle} onClick={navigationHistory.back}><ArrowLeft size={20}/></button>
+          <button type="button" aria-label="Open PaperTrade home" onClick={() => openNavigationSection("home")}>PaperTrade <b>IN</b></button>
+        </div> : <Brand onClick={() => openNavigationSection("home")} />}
         <nav className="main-nav" aria-label="Main navigation">
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "home" ? "nav-active" : ""} onClick={() => openNavigationSection("home")}><Home className="desktop-nav-icon" size={16} aria-hidden="true"/>Home</button>
           <button className={!(desktopBrowser && positionsOpen) && ["trade", "fno"].includes(activeNavigationSection) ? "nav-active" : ""} onClick={() => openNavigationSection("trade")}><LineChart className="desktop-nav-icon" size={16} aria-hidden="true"/>Charts</button>
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "holdings" ? "nav-active" : ""} onClick={() => openNavigationSection("holdings")}><BriefcaseBusiness className="desktop-nav-icon" size={16} aria-hidden="true"/>Holdings</button>
-          <button className={`desktop-nav-positions${desktopBrowser && positionsOpen ? " nav-active" : ""}`} aria-current={desktopBrowser && positionsOpen ? "page" : undefined} onClick={() => setPositionsOpen(true)}>Positions</button>
+          <button className={`desktop-nav-positions${desktopBrowser && positionsOpen ? " nav-active" : ""}`} aria-current={desktopBrowser && positionsOpen ? "page" : undefined} onClick={openPositionsPage}>Positions</button>
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "orders" ? "nav-active" : ""} onClick={() => openNavigationSection("orders")}><BookOpenCheck className="desktop-nav-icon" size={16} aria-hidden="true"/>Orders</button>
           <button className={!(desktopBrowser && positionsOpen) && marketNavigationActive ? "nav-active" : ""} onClick={() => openNavigationSection("watchlist")}><Bookmark className="desktop-nav-icon" size={16} aria-hidden="true"/>Watchlist</button>
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "fundamentals" ? "nav-active" : ""} aria-label="Fundamental Analysis" title="Fundamental Analysis" onClick={() => openNavigationSection("fundamentals")}><ChartNoAxesCombined className="desktop-nav-icon" size={16} aria-hidden="true"/>Analysis</button>
           <button className={!(desktopBrowser && positionsOpen) && activeNavigationSection === "pnl" ? "nav-active" : ""} onClick={() => openNavigationSection("pnl")}><Activity className="desktop-nav-icon" size={16} aria-hidden="true"/>P&amp;L</button>
         </nav>
-        <span className="desktop-workspace-title">{desktopBrowser && positionsOpen ? "Open positions" : activeNavigationSection === "home" ? "Home" : activeNavigationSection === "trade" || activeNavigationSection === "fno" ? "Chart workspace" : activeNavigationSection === "fundamentals" ? "Stock analysis" : activeNavigationSection === "pnl" ? "Performance & trade history" : activeNavigationSection.charAt(0).toUpperCase() + activeNavigationSection.slice(1)}</span>
+        <span className="desktop-workspace-title">{currentScreenName}</span>
         <div className="top-actions">
           <div className={`market-status ${feedStatus.mode}`} title={feedStatus.mode === "live" ? "Live Upstox data" : "Live data unavailable"} aria-label={feedStatus.mode === "live" ? "Live market data connected" : "Live market data unavailable"}>
             <span /> <span className="market-status-text">{feedStatus.mode === "live" ? "Live data" : "Data offline"}</span>
@@ -3127,10 +3199,24 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           {!isAndroidApp && <button className="download-button" onClick={() => setDownloadOpen(true)} title="Get the mobile app"><Download size={16} /> Get app</button>}
           {!isAndroidApp && !desktopBrowser && <button className="api-button" onClick={() => setShowApi(true)}><Cable size={16} /> Broker API</button>}
           <button className="suggestion-button" onClick={() => setFeedbackOpen(true)} aria-label="Send suggestions" title="Send suggestions"><MessageCircle size={16} /><span>Suggestions</span></button>
-          <NotificationCenter open={notificationsOpen} setOpen={setNotificationsOpen} />
+          <NotificationCenter open={notificationsOpen} setOpen={open => {
+            if (open) { rememberLocation(); setNotificationsOpen(true); }
+            else if (!navigationHistory.back()) setNotificationsOpen(false);
+          }} onNavigate={href => {
+            const url = new URL(href, window.location.href);
+            if (url.origin !== window.location.origin || url.pathname !== "/") return false;
+            const section = url.searchParams.get("screen");
+            if (section === "pnl" || section === "fundamentals") { openNavigationSection(section); return true; }
+            const item = tradingUniverse.find(instrument => instrument.symbol === url.searchParams.get("symbol"));
+            if (!item) return false;
+            openNavigationSection("trade"); chooseTradeInstrument(item);
+            const frame = url.searchParams.get("timeframe");
+            if (frame && periods.includes(frame)) setTimeframe(frame);
+            return true;
+          }} />
           {!desktopBrowser && <button type="button" className="icon-button header-wallet-button" onClick={openHeaderWallet} aria-label="Practice wallet" title="Practice wallet"><WalletCards size={19} /></button>}
           <button type="button" className="icon-button theme-toggle" onClick={toggleTheme} aria-label={theme === "neon" ? "Use light theme" : "Use neon dark theme"} title={theme === "neon" ? "Use light theme" : "Use dark theme"}>{theme === "neon" ? <Sun size={19} /> : <Moon size={19} />}</button>
-          {authConfigured && user && <button className="profile-button account-button" onClick={() => { setAccountDeleteArmed(false); setAccountDeleteError(""); setAccountOpen(value => !value); }} aria-expanded={accountOpen} aria-label="Open account" title={user.email ?? "Account"}>{user.user_metadata?.avatar_url ? <Image unoptimized width={36} height={36} src={user.user_metadata.avatar_url as string} alt="" referrerPolicy="no-referrer" /> : <UserRound size={18} />}</button>}
+          {authConfigured && user && <button className="profile-button account-button" onClick={() => { if (accountOpen) { closeAccountModal(); return; } rememberLocation(); setAccountDeleteArmed(false); setAccountDeleteError(""); setAccountOpen(true); }} aria-expanded={accountOpen} aria-label="Open account" title={user.email ?? "Account"}>{user.user_metadata?.avatar_url ? <Image unoptimized width={36} height={36} src={user.user_metadata.avatar_url as string} alt="" referrerPolicy="no-referrer" /> : <UserRound size={18} />}</button>}
         </div>
       </header>
 
@@ -3145,10 +3231,10 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
               setMarketsInitialGroup(section);
             }} />
           </div>}
-          <WatchlistTabs onReorder={setWatchlistOrder} activeId={watchlist} choices={watchlistChoices} onSelect={(id) => { setWatchlist(id); setWatchlistLimit(60); if (id === "Indices" || id === "F&O") setSearch(""); }} onNewList={() => openWatchlistPicker(null)} />
+          <WatchlistTabs onReorder={setWatchlistOrder} activeId={watchlist} choices={watchlistChoices} onSelect={(id) => { if (id !== watchlist) rememberLocation(); setWatchlist(id); setWatchlistLimit(60); if (id === "Indices" || id === "F&O") setSearch(""); }} onNewList={() => openWatchlistPicker(null)} />
           {!derivativeList && <div className="search-box"><Search size={16} /><input aria-label="Search watchlist" value={search} onChange={(event) => { setSearch(event.target.value); setWatchlistLimit(60); }} placeholder="Search all NSE stocks" />{search && <button type="button" className="icon-button" aria-label="Clear watchlist search" onClick={() => { setSearch(''); setWatchlistLimit(60); }}><X size={16} /></button>}</div>}
           {!sidebarOpen && <div className="watchlist-selector-row"><CompactSelectorButton label="Current watchlist" value={`${activeWatchlistName} · ${activeWatchlistCount}`} onClick={() => setShowWatchlistSelector(true)} /></div>}
-          {!sidebarOpen && showWatchlistSelector && <WatchlistSelector activeId={watchlist} choices={watchlistChoices} onSelect={(id) => { setWatchlist(id); setWatchlistLimit(60); if (id === "Indices" || id === "F&O") setSearch(""); setShowWatchlistSelector(false); }} onNewList={() => { setShowWatchlistSelector(false); openWatchlistPicker(null); }} onClose={() => setShowWatchlistSelector(false)} />}
+          {!sidebarOpen && showWatchlistSelector && <WatchlistSelector activeId={watchlist} choices={watchlistChoices} onSelect={(id) => { if (id !== watchlist) rememberLocation(); setWatchlist(id); setWatchlistLimit(60); if (id === "Indices" || id === "F&O") setSearch(""); setShowWatchlistSelector(false); }} onNewList={() => { setShowWatchlistSelector(false); openWatchlistPicker(null); }} onClose={() => setShowWatchlistSelector(false)} />}
           {activeCustomList && <div className="custom-list-bar"><b>{activeCustomList.name}</b><span>{activeCustomList.symbols.length} stocks</span><button onClick={() => openWatchlistPicker(null)}>Edit list</button></div>}
           {derivativeList && sidebarOpen ? <FnoListsWorkspace key={derivativeList} list={derivativeList} quotes={marketQuotes} starredSymbols={customWatchlistSymbols} onQuoteKeysChange={setFnoListQuoteKeys} onSelect={openFnoNormalChart} onFutureSelect={openFuturesForUnderlying} onStar={openFnoWatchlistPicker} /> : <div className="instrument-list">
             {visibleInstruments.map((item) => {
@@ -3327,7 +3413,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           <button onClick={() => openNavigationSection('home')}><Home size={19}/><span>Explore</span></button>
           <button onClick={openChartPositions}><BriefcaseBusiness size={19}/><span>Positions</span></button>
           {!!selectedFnoUnderlying?.optionContracts && <button disabled={openingUnderlyingKey === selectedFnoUnderlying.instrumentKey} onClick={() => void openFnoUnderlying(selectedFnoUnderlying)}><Link2 size={19}/><span>F&O chain</span></button>}
-          {!!selectedDeltaOptions?.length && <button onClick={() => setDeltaOptionListOpen(true)}><Link2 size={19}/><span>Option chain</span></button>}
+          {!!selectedDeltaOptions?.length && <button onClick={() => showOptionChain(true)}><Link2 size={19}/><span>Option chain</span></button>}
           <button onClick={() => openNavigationSection('orders')}><BookOpenCheck size={19}/><span>Orders</span></button>
           <button aria-pressed={desktopChartWatchlistOpen} onClick={() => { setDesktopChartWatchlistOpen(value => !value); setDesktopTicketOpen(false); setOrderSheetOpen(false); }}><Bookmark size={19}/><span>Watchlist</span></button>
           <button onClick={() => openNavigationSection('holdings')}><BriefcaseBusiness size={19}/><span>Holdings</span></button>
@@ -3378,7 +3464,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           <button disabled={(researchDraft !== null && (!marketStatus.isOpen || !verifiedLivePrice)) || (!verifiedLivePrice && !afterHoursDeliveryCanQueue) || (!selectedMarketOrdersAllowed && !afterHoursDeliveryCanQueue) || (!selectedDeltaSymbol && product === "INTRADAY" && !intradayOrdersAllowed) || Boolean(deliverySellError)} className={`place-order ${side.toLowerCase()}`} onClick={placeOrder}>{researchDraft && !marketStatus.isOpen ? "RESEARCH DRAFT · MARKET CLOSED" : deliverySellError ? deliveryHoldingQuantity > 0 ? `ONLY ${deliveryHoldingQuantity} HELD` : "BUY BEFORE DELIVERY SELL" : afterHoursDeliveryCanQueue ? `QUEUE ${side} ${quantity} ${selected.symbol}` : !verifiedLivePrice ? `WAITING FOR ${selectedVenueLabel === "NSE" ? "UPSTOX" : selectedVenueLabel}` : !selectedMarketOrdersAllowed ? selectedIsWatchOnly ? "WATCH ONLY" : "MARKET CLOSED" : !selectedDeltaSymbol && product === "INTRADAY" && !intradayOrdersAllowed ? "INTRADAY CLOSED" : `${side} ${quantity} ${selected.symbol}`}<ChevronRight size={18} /></button>
           <p className="disclaimer"><ShieldCheck size={15} /> Simulation only. Orders are saved on this device and never reach an exchange.</p>
           <div className="recent-orders-mini">
-            <div className="section-line"><b>Recent orders</b><button onClick={() => setOrdersOpen(true)}>View all</button></div>
+            <div className="section-line"><b>Recent orders</b><button onClick={() => openNavigationSection("orders")}>View all</button></div>
             {todayOrders.slice(0, 3).map((order) => <div className="mini-order" key={order.id}><span className={order.side === "BUY" ? "buy-tag" : "sell-tag"}>{order.side}</span><button className="mini-order-symbol stock-identity" onClick={() => openPositionChart(order.symbol)}><StockLogo {...order} size={28} /><span><b>{order.symbol}</b><small>{order.quantity} × {order.price.toFixed(2)}</small></span></button><small>{order.time}</small></div>)}
             {!todayOrders.length && <div className="no-orders">Today&apos;s simulated trades will appear here.</div>}
           </div>
@@ -3415,8 +3501,8 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           optionSwitching={fnoSwitchingOption}
           onToggleTradeDock={() => setFnoTradeDockOpen((value) => !value)}
           onSplitPointerDown={beginOptionSplitDrag}
-          onOpenSymbols={() => setFnoListOpen(true)}
-          onOptionChain={() => setOptionChainOpen(true)}
+          onOpenSymbols={() => { rememberLocation(); setFnoListOpen(true); }}
+          onOptionChain={() => showOptionChain()}
           onTimeframeChange={chooseTimeframe}
           onToggleTopMode={() => setFnoTopMode((current) => current === "SPOT" && fnoFutureInstrument ? "FUTURE" : "SPOT")}
           onToggleOptionType={() => void toggleFnoOptionType()}
@@ -3432,13 +3518,10 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         />
       )}
 
-      {activeNavigationSection === "fno" && fnoListOpen && <FnoListsWorkspace quotes={marketQuotes} starredSymbols={customWatchlistSymbols} onQuoteKeysChange={setFnoListQuoteKeys} onSelect={openFnoNormalChart} onFutureSelect={openFuturesForUnderlying} onStar={openFnoWatchlistPicker} onClose={() => {
-        if (selected.assetType === "OPTION" && spotInstrument) setFnoListOpen(false);
-        else closeFnoWorkspace();
-      }} />}
+      {activeNavigationSection === "fno" && fnoListOpen && <FnoListsWorkspace quotes={marketQuotes} starredSymbols={customWatchlistSymbols} onQuoteKeysChange={setFnoListQuoteKeys} onSelect={openFnoNormalChart} onFutureSelect={openFuturesForUnderlying} onStar={openFnoWatchlistPicker} onClose={closeNavigationPage} />}
 
       {homeOpen && <HomeWorkspace
-        key={`${user?.id ?? 'guest'}:${homeVisit}`}
+        key={user?.id ?? "guest"}
         preferenceOwner={user?.id ?? 'guest'}
         favouriteSymbols={[...new Set(customWatchlists.flatMap(list => list.symbols))]}
         recentSymbols={recentStocks}
@@ -3469,7 +3552,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         realisedToday={todayClosedPnl}
         openChangeToday={homeOpenDayChange}
         attention={[...positionAttention(openPositions,protections,orders),...(homeAlerts.ownerId===(user?.id??'local')?homeAlerts.items:[])].slice(0,3)}
-        onAttention={(item:HomeAttention)=>{if(item.target.kind==='alerts'){setHomeAlertRequest({key:Date.now(),tab:item.target.tab,id:item.target.id});}else{setHomeOpen(false);setWorkspaceMode('trade');openPositionChart(item.target.symbol);setProduct(item.target.product);}}}
+        onAttention={(item:HomeAttention)=>{if(item.target.kind==='alerts'){setHomeAlertRequest({key:Date.now(),tab:item.target.tab,id:item.target.id});}else{openPositionChart(item.target.symbol);setProduct(item.target.product);}}}
         onOpenRealised={() => { openNavigationSection("pnl"); setPnlScope({...DEFAULT_PNL_SCOPE, period: "today", asset: "india"}); setPnlTab("trades"); }}
         holdingsCount={holdings.length}
         openPositionsCount={openPositions.length}
@@ -3479,7 +3562,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         riskSummary={homeRiskSummary}
         onOpenWatchlist={() => openNavigationSection("watchlist")}
         onOpenHoldings={() => openNavigationSection("holdings")}
-        onOpenPositions={() => setPositionsOpen(true)}
+        onOpenPositions={openPositionsPage}
         onDesktopNavigate={openNavigationSection}
         onOpenTradeHistory={() => {
           setSelectedPnlDateKey(null);
@@ -3491,7 +3574,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           setTradeSelection(null);
         }}
         onOpenPnl={asset => { openNavigationSection("pnl"); setPnlScope({ ...DEFAULT_PNL_SCOPE, asset }); }}
-        onOpenFutures={market => setFuturesScope({market})}
+        onOpenFutures={market => showFutures({market})}
         onOpenInstrument={instrument => { openNavigationSection("trade"); chooseTradeInstrument(instrument); }}
         onOpenStock={(symbol) => {
           const globalInstrument = globalInstruments.find((item) => item.symbol === symbol);
@@ -3502,6 +3585,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           }
           const stock = tradingUniverse.find((item) => item.symbol === symbol);
           const index = SEARCHABLE_INDEX_TICKERS.find((item) => item.symbol === symbol);
+          if (!stock && !index) { setToast("This instrument is unavailable."); return; }
           openNavigationSection("trade");
           if (stock) chooseTradeInstrument(stock);
           else if (index) {
@@ -3511,15 +3595,16 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         }}
       />}
 
-      <nav className="mobile-bottom-nav" aria-label="Quick navigation" data-has-active={true} style={{ "--nav-index": activeNavigationSection === "home" ? 0 : ["trade", "fno"].includes(activeNavigationSection) ? 1 : marketNavigationActive ? 2 : activeNavigationSection === "fundamentals" ? 3 : 4 } as CSSProperties}>
+      <nav className="mobile-bottom-nav" aria-label="Quick navigation" data-has-back={Boolean(navigationHistory.backLabel)} data-has-active={true} style={{ "--nav-index": activeNavigationSection === "home" ? 0 : ["trade", "fno"].includes(activeNavigationSection) ? 1 : marketNavigationActive ? 2 : activeNavigationSection === "fundamentals" ? 3 : 4 } as CSSProperties}>
         <button className={activeNavigationSection === "home" ? "active" : ""} onClick={() => openNavigationSection("home")}><Home size={19} /><span>Home</span></button>
         <button className={["trade", "fno"].includes(activeNavigationSection) ? "active" : ""} onClick={() => openNavigationSection("trade")}><LineChart size={19} /><span>Charts</span></button>
         <button className={marketNavigationActive ? "active" : ""} onClick={() => { if (!marketNavigationActive) openNavigationSection("watchlist"); }}><Bookmark size={19} /><span>Watchlist</span></button>
         <button className={activeNavigationSection === "fundamentals" ? "active" : ""} aria-label="Fundamental Analysis" title="Fundamental Analysis" onClick={() => openNavigationSection("fundamentals")}><BookOpenCheck size={19} /><span>Analysis</span></button>
         <button className={["holdings", "orders", "pnl"].includes(activeNavigationSection) ? "active" : ""} onClick={() => openNavigationSection("pnl")}><ChartNoAxesCombined size={19} /><span>P&amp;L</span></button>
+        {navigationHistory.backLabel && <button type="button" aria-label={hasTransientBackLayer() ? "Go back" : backTitle} title={hasTransientBackLayer() ? "Go back" : backTitle} onClick={navigationHistory.back}><ArrowLeft size={19}/><span>Back</span></button>}
       </nav>
 
-      {fundamentalsOpen && <FundamentalWorkspace key={user?.id ?? "guest"} ownerId={user?.id ?? "guest"} instruments={stockUniverse} balance={balance} onSimulate={draft => {
+      {analysisVisited && <RetainedView mode={fundamentalsOpen ? "visible" : "hidden"}><FundamentalWorkspace key={user?.id ?? "guest"} ownerId={user?.id ?? "guest"} instruments={stockUniverse} balance={balance} onSimulate={draft => {
         openNavigationSection("trade");
         setStockUniverse(current => current.some(item => item.instrumentKey === draft.instrument.instrumentKey) ? current : mergeInstrumentUniverse([...current, draft.instrument]));
         chooseTradeInstrument(draft.instrument);
@@ -3534,7 +3619,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         chooseTradeInstrument(instrument);
         setTimeframe("1D");
         setProduct("DELIVERY");
-      }} />}
+      }} /></RetainedView>}
       {replayInstrument && !replayOnChart && <BarReplayDialog key={replayInstrument.instrumentKey} instrument={replayInstrument} timeframe={replayReviewTimeframe ?? timeframe} theme={theme} onClose={exitChartReplay} />}
       {showApi && <ApiSettings onClose={() => setShowApi(false)} />}
       {holdingsOpen && (
@@ -3586,9 +3671,9 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         </div>
       )}
       {positionsOpen && (
-        <div className={desktopBrowser ? "navigation-page-backdrop desktop-positions-page" : "modal-backdrop"} role="presentation" onMouseDown={() => { if (!desktopBrowser) setPositionsOpen(false); }}>
+        <div className={desktopBrowser ? "navigation-page-backdrop desktop-positions-page" : "modal-backdrop"} role="presentation" onMouseDown={event => { if (!desktopBrowser && event.target === event.currentTarget) closeNavigationPage(); }}>
           <section className={desktopBrowser ? "modal navigation-page positions-modal" : "modal positions-modal"} role={desktopBrowser ? "region" : "dialog"} aria-modal={desktopBrowser ? undefined : true} aria-label="Open positions" onMouseDown={(event) => event.stopPropagation()}>
-            <div className="modal-head"><div><span className="eyebrow">Paper portfolio</span><h2>Open positions</h2></div><button className="icon-button" onClick={() => setPositionsOpen(false)} aria-label="Close positions"><X size={20} /></button></div>
+            <div className="modal-head"><div><span className="eyebrow">Paper portfolio</span><h2>Open positions</h2></div><button className="icon-button" onClick={closeNavigationPage} aria-label="Close positions"><X size={20} /></button></div>
             <div className="positions-summary"><span>{openPositions.length} open</span><div><small>Live P&amp;L</small><b className={totalOpenPnl >= 0 ? "positive" : "negative"}>{totalOpenPnl >= 0 ? "+" : ""}{formatInr(totalOpenPnl)}</b></div></div>
             {!!openPositions.length && <p className="positions-help">Tap a position to view its chart. Use Exit to close it at the current live price.</p>}
             <div className="positions-list">
@@ -3624,14 +3709,14 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           onSelectCash={(item, price) => { chooseTradeInstrument({ ...item, price }); setMarketsOpen(false); }}
           onOpenWatchlist={() => openNavigationSection("watchlist")}
           group={marketsInitialGroup}
-          onGroupChange={(group) => { if (group !== marketsInitialGroup) rememberWatchlistLocation(); setMarketsInitialGroup(group); }}
+          onGroupChange={(group) => { if (group !== marketsInitialGroup) rememberLocation(); setMarketsInitialGroup(group); }}
           onScannerViewed={rememberScanner}
         />
       )}
-      {deltaOptionListOpen && selectedDeltaOptions && <AppDialog className="delta-option-dialog" label="Delta option chain" initialFocus=".delta-option-close" onClose={() => setDeltaOptionListOpen(false)}>
+      {deltaOptionListOpen && selectedDeltaOptions && <AppDialog screen className="delta-option-dialog" label="Delta option chain" initialFocus=".delta-option-close" onClose={closeNavigationPage}>
         <header className="delta-option-heading">
           <h2>{selectedDeltaOptionRoot} option chain</h2>
-          <button type="button" className="delta-option-close" onClick={() => setDeltaOptionListOpen(false)} aria-label="Close option chain"><X size={20} aria-hidden="true" /></button>
+          <button type="button" className="delta-option-close" onClick={closeNavigationPage} aria-label="Close option chain"><X size={20} aria-hidden="true" /></button>
         </header>
         <DeltaOptionList instruments={selectedDeltaOptions} initialRoot={selectedDeltaOptionRoot} initialExpiry={selected.expiry} selectedSymbol={selected.symbol} onOpen={symbol => {
           const option = globalInstruments.find(item => item.symbol === symbol && item.assetType === "OPTION");
@@ -3644,7 +3729,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           underlying={activeFnoUnderlying}
           currentOption={selected}
           onSelect={chooseOptionTradeInstrument}
-          onClose={() => setOptionChainOpen(false)}
+          onClose={closeNavigationPage}
         />
       )}
       {watchlistPickerOpen && (
@@ -3675,12 +3760,13 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         </div>
       )}
       {pnlOpen && (
-        <div className="modal-backdrop navigation-page-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && window.innerWidth <= 760) setPnlOpen(false); }}>
+        <div className="modal-backdrop navigation-page-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && window.innerWidth <= 760) closeNavigationPage(); }}>
           <section ref={pnlModalRef} className={`modal pnl-modal navigation-page ${pnlHistoryOnly ? "history-only" : ""}`} role="dialog" aria-modal="true" aria-label="Paper trading profit and loss" onMouseDown={(event) => event.stopPropagation()}>
             <PnlAnalytics indiaReady={paperDataReady} globalReady={Boolean(globalTrading.account)} openMarks={pnlOpenMarks}
               trades={pnlScopedTrades} calendarTrades={pnlCalendarTrades} orders={orders} scope={{...pnlScope, day: selectedPnlDateKey}}
               currency={pnlScope.asset === "global" ? "USD" : "INR"} now={pnlNow} tab={pnlHistoryOnly ? "trades" : pnlTab}
               onTab={tab => {
+                if (tab !== pnlTab || pnlHistoryOnly || pnlDrill) rememberLocation();
                 setPnlHistoryOnly(false); setPnlTab(tab); setPnlDrill(null); setTradeSelection(null); setPnlTradeMenuId(null);
                 pnlModalRef.current?.scrollTo({top: 0});
               }}
@@ -3689,6 +3775,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
                 setPnlDrill(null); setPnlHistoryFilter("all"); setTradeSelection(null); setPnlTradeMenuId(null);
               }}
               onSelect={(ids, label) => {
+                rememberLocation();
                 setPnlDrill({ids, label}); setPnlHistoryOnly(false); setPnlTab("trades"); setPnlHistoryFilter("all"); setTradeSelection(null); setPnlTradeMenuId(null);
                 requestAnimationFrame(() => pnlTradeListRef.current?.querySelector<HTMLElement>(".pnl-drill-filter")?.focus());
               }}/>
@@ -3867,5 +3954,6 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     </main>
     </OptionDeskContext.Provider>
     </StockLogoProvider>
+    </WorkspaceNavigation.Provider>
   );
 }

@@ -106,6 +106,20 @@ test("Back dismisses trade selection before its parent screen, and Done doesn't 
   win.history.back(); await new Promise(setImmediate);
   assert.equal(home, 2, "No lingering cleanup listener may swallow the next Back");
   cleanups.pop()();
+
+  let committing = true, closed = 0;
+  exports.useTransientBack(true, () => {
+    if (committing) return false;
+    closed++;
+  });
+  await new Promise(setImmediate);
+  win.history.back(); await new Promise(setImmediate);
+  assert.equal(closed, 0, "A pending order keeps its dialog");
+  assert.ok(win.history.state.papertradeLayer, "Browser Back remains attached to the pending order");
+  committing = false;
+  win.history.back(); await new Promise(setImmediate);
+  assert.equal(closed, 1);
+  cleanups.pop()();
 });
 
 test("holding a trade selects it once, while taps, scrolling and cancelled holds stay safe", async () => {
@@ -283,6 +297,7 @@ async function componentHarness(path, name, initialStates = []) {
   const mocks = {
     react,
     "@/lib/trading-universes": tradingUniverses,
+    "./WorkspaceNavigation": { useWorkspaceNavigation: () => null, useScreenField: (_key, initial) => react.useState(initial) },
     "./WorkspaceListPicker": { WorkspaceListPicker: () => null },
     "./useTransientBack": { useTransientBack() {}, hasTransientBackLayer() { return false; }, TRANSIENT_BACK_EVENT: "papertrade:dismiss-layer" },
     "./CandleLoader": { CandleLoader: () => null },

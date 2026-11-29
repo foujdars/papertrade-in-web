@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
+import { useScreenField } from "./WorkspaceNavigation";
 import { OptionChainTable } from "./OptionChainTable";
 import { OptionStrategyButton } from "./OptionStrategyButton";
 import { useOptionDesk } from "./OptionDeskContext";
@@ -15,16 +16,17 @@ const expiryLabel = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23", timeZone: "Asia/Kolkata",
 });
 
-export function DeltaOptionList({ instruments, initialRoot, initialExpiry, selectedSymbol, onOpen }: {
+export function DeltaOptionList({ instruments, initialRoot, initialExpiry, selectedSymbol, locationKey = "chart.chain." + (initialRoot ?? ""), onOpen }: {
   instruments: readonly ListedDeltaOption[];
   initialRoot?: string | null;
   initialExpiry?: string;
+  locationKey?: string;
   selectedSymbol?: string;
   onOpen: (symbol: string) => void;
 }) {
   const byRoot = useMemo(() => deltaOptionDirectory(instruments), [instruments]);
-  const [requestedRoot, setRoot] = useState(initialRoot ?? "");
-  const [requestedExpiry, setExpiry] = useState(initialExpiry ?? "");
+  const [requestedRoot, setRoot] = useScreenField(locationKey + ".root", initialRoot ?? "");
+  const [requestedExpiry, setExpiry] = useScreenField(locationKey + ".expiry", initialExpiry ?? "");
   const roots = [...byRoot.keys()].sort();
   const root = byRoot.has(requestedRoot) ? requestedRoot : roots[0] ?? "";
   const contracts = byRoot.get(root) ?? [];

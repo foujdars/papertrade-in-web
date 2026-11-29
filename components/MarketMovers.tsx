@@ -8,6 +8,7 @@ import { MOVER_TABS, volumeMetrics, type Mover, type MoverTab, type MoverMetadat
 import { volumeLabel } from '@/lib/equity-watch';
 import { StockLogo } from "@/components/StockLogo";
 import { startVisiblePolling } from "@/lib/visible-polling";
+import { useScreenField, useWorkspacePanel } from "./WorkspaceNavigation";
 import { useTransientBack } from "./useTransientBack";
 
 type Lists = Partial<Record<MoverTab, Mover[]>>;
@@ -23,9 +24,9 @@ export function MarketMovers({ onOpen, inline = false }: { onOpen: (symbol: stri
   const [lists, setLists] = useState<Lists | null>(null);
   const [failed, setFailed] = useState(false);
   const [metadata,setMetadata]=useState<MoverMetadata|null>(null);
-  const [tab, setTab] = useState<MoverTab>("gainers");
-  const [open, setOpen] = useState(false);
-  useTransientBack(open && !inline, () => setOpen(false));
+  const [tab, setTab] = useScreenField<MoverTab>("home.movers.tab", "gainers");
+  const { open, setOpen, leavePanel, managed } = useWorkspacePanel("home.movers.open");
+  useTransientBack(!managed && open && !inline, () => setOpen(false));
   useEffect(() => {
     return startVisiblePolling(async signal => {
       const response = await fetch(`/api/market/movers${open || inline ? "" : "?summary=1"}`, {signal,cache:"no-store"});
@@ -78,7 +79,7 @@ export function MarketMovers({ onOpen, inline = false }: { onOpen: (symbol: stri
       <div className="home-side-sheet home-market-sheet" role="dialog" aria-modal="true" aria-label="Market movers">
         <header><span><small>Market movers</small><b>{label}</b></span><button type="button" aria-label="Close" onClick={() => setOpen(false)}><X size={20} /></button></header>
         <div className="home-mover-tabs" role="tablist" aria-label="Mover list">{MOVER_TABS.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
-        {rows.length ? <div className="home-pair-list">{rows.map(row => <button key={row.symbol} type="button" className="home-pair-row" onClick={() => { setOpen(false); onOpen(row.symbol); }} aria-label={`Open ${row.symbol} chart`}>
+        {rows.length ? <div className="home-pair-list">{rows.map(row => <button key={row.symbol} type="button" className="home-pair-row" onClick={() => { leavePanel(); onOpen(row.symbol); }} aria-label={`Open ${row.symbol} chart`}>
           <StockLogo symbol={row.symbol} size={28} />
           <span className="home-pair-name"><b>{row.symbol}</b><small>{row.name}</small><small className="home-pair-vol">{volumeMetrics(row) || "—"}</small></span>
           <span className="home-pair-quote"><strong>{price.format(row.price)}</strong><em className={row.change < 0 ? "down" : "up"}>{percent(row.change)}</em></span>

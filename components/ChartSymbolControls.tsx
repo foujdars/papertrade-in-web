@@ -29,7 +29,7 @@ export function ChartSymbolControls({ instrument, venue, desktop = false, expand
     </div>
     {onOptions && <button className="chart-derivatives-link" disabled={optionsDisabled} onClick={onOptions} aria-label={`Open ${instrument.symbol} option charts`} title="Open option charts"><Link2 size={desktop ? 16 : 19}/></button>}
     {onFutures && <button type="button" className="chart-derivatives-link chart-futures-link" onClick={onFutures} aria-label={`Trade ${instrument.underlyingSymbol ?? instrument.symbol} futures`} title="Trade futures"><CalendarClock className="chart-futures-icon" size={17} aria-hidden="true"/><span>Fut</span></button>}
-    {instrument.exchange === 'MCX' && instrument.underlyingSymbol && isMcxSpreadRoot(instrument.underlyingSymbol) && <MetalChainButton key={instrument.underlyingSymbol} root={instrument.underlyingSymbol}/>}
+    {instrument.exchange === 'MCX' && instrument.underlyingSymbol && isMcxSpreadRoot(instrument.underlyingSymbol) && <MetalChainButton desktop={desktop} key={instrument.underlyingSymbol} root={instrument.underlyingSymbol}/>}
     {instrument.assetType === 'OPTION' && <OptionStrategyButton key={instrument.instrumentKey} option={instrument} />}
     <button type="button" className={`chart-style-link ${styled ? 'active' : ''}`} onClick={onStyle} aria-label="Chart type" title="Chart type"><CandlestickChart size={desktop ? 17 : 18}/></button>
     {expanded && <div className={`trade-symbol-menu${desktop ? ' desktop-symbol-menu' : ''}`}>

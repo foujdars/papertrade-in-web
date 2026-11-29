@@ -8,5 +8,5 @@ export default async function AdvancedChartPage({
   const query = await searchParams;
   const symbol = (query.symbol ?? "RELIANCE").toUpperCase();
   const timeframe = query.timeframe ? `&timeframe=${encodeURIComponent(query.timeframe)}` : "";
-  redirect(`/?symbol=${encodeURIComponent(symbol)}${timeframe}`);
+  redirect(`/?screen=trade&symbol=${encodeURIComponent(symbol)}${timeframe}`);
 }

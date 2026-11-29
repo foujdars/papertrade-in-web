@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useScreenField, useWorkspaceNavigation } from "./WorkspaceNavigation";
+import { useMemo } from "react";
 import { Search, X } from "lucide-react";
 import { AppDialog } from "./AppDialog";
 import type { Instrument } from "@/lib/market";
@@ -18,9 +19,10 @@ export function FuturesTradeDialog({ scope, instruments, loading, warning, onClo
   scope: FuturesScope; instruments: Instrument[]; loading: boolean; warning?: string; onClose: () => void; onRetry: () => void;
   onTrade: (item: Instrument, side: "BUY" | "SELL") => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState("All");
-  const [limit, setLimit] = useState(35);
+  const navigation = useWorkspaceNavigation();
+  const [query, setQuery] = useScreenField("futures.query", "");
+  const [group, setGroup] = useScreenField("futures.group", "All");
+  const [limit, setLimit] = useScreenField("futures.limit", 35);
   const indian = scope.market === "india";
   const title = scope.label ? scope.label + " futures" : "Trade futures";
   const matches = useMemo(() => {
@@ -36,7 +38,7 @@ export function FuturesTradeDialog({ scope, instruments, loading, warning, onClo
       return terms.every(term => description.includes(term));
     });
   }, [scope.rootKey, scope.market, instruments, query, group]);
-  return <AppDialog className="futures-picker" label={title} avoidTouchKeyboard initialFocus=".futures-search input" containEscape onClose={onClose}>
+  return <AppDialog screen={!!navigation} className="futures-picker" label={title} avoidTouchKeyboard initialFocus=".futures-search input" containEscape onClose={onClose}>
     <header><div><h2>{title}</h2><small>{indian ? "Indian markets · INR" : "Delta Exchange India · USD"}</small></div>
       <button type="button" aria-label="Close futures" onClick={onClose}><X size={18}/></button></header>
     {!scope.rootKey && <div className="futures-filters">
