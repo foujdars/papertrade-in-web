@@ -2,6 +2,10 @@
 
 This file records the Pine runtime and editor introduced by the Pine rebuild. Other application dependencies retain their own package licenses and notices.
 
+## Crypto token artwork
+
+The spot coin logos in `public/crypto` come from [Web3 Icons](https://github.com/0xa3k5/web3icons), package `@web3icons/core` version 4.0.61. See the [MIT license and copyright notice](public/licenses/web3icons-MIT.txt).
+
 ## PineTS 0.11.1
 
 - Package: `pinets@0.11.1`

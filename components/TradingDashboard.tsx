@@ -17,7 +17,7 @@ import { TradeDeleteDialog } from "@/components/TradeDeleteDialog";
 import { LongPressTradeRow } from "@/components/LongPressTradeRow";
 import { TRANSIENT_BACK_EVENT, hasTransientBackLayer, useTransientBack } from "@/components/useTransientBack";
 import { resumeAfterClosedLayer } from "@/lib/back-layers";
-import { WorkspaceNavigation, type WorkspaceFields } from "./WorkspaceNavigation";
+import { WORKSPACE_SCROLL_RESTORED, WorkspaceNavigation, type WorkspaceFields } from "./WorkspaceNavigation";
 import { useNavigationHistory } from "@/components/useNavigationHistory";
 import { prepareClosedTradeDeletion } from "@/lib/closed-trade-deletion";
 import { readChartTimeframe, saveChartTimeframe } from "@/lib/chart-timeframe-preference";
@@ -676,7 +676,10 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         const panel = document.querySelector(selector);
         if (!panel) continue;
         panel.scrollTop = offset;
-        if (Math.abs(panel.scrollTop - offset) < 1) pending.splice(index, 1);
+        if (Math.abs(panel.scrollTop - offset) < 1) {
+          panel.dispatchEvent(new Event(WORKSPACE_SCROLL_RESTORED));
+          pending.splice(index, 1);
+        }
       }
       if (pending.length && performance.now() < deadline) scrollRestoreFrame.current = requestAnimationFrame(restoreScroll);
     };
@@ -3595,13 +3598,12 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         }}
       />}
 
-      <nav className="mobile-bottom-nav" aria-label="Quick navigation" data-has-back={Boolean(navigationHistory.backLabel)} data-has-active={true} style={{ "--nav-index": activeNavigationSection === "home" ? 0 : ["trade", "fno"].includes(activeNavigationSection) ? 1 : marketNavigationActive ? 2 : activeNavigationSection === "fundamentals" ? 3 : 4 } as CSSProperties}>
+      <nav className="mobile-bottom-nav" aria-label="Quick navigation" data-has-active={true} style={{ "--nav-index": activeNavigationSection === "home" ? 0 : ["trade", "fno"].includes(activeNavigationSection) ? 1 : marketNavigationActive ? 2 : activeNavigationSection === "fundamentals" ? 3 : 4 } as CSSProperties}>
         <button className={activeNavigationSection === "home" ? "active" : ""} onClick={() => openNavigationSection("home")}><Home size={19} /><span>Home</span></button>
         <button className={["trade", "fno"].includes(activeNavigationSection) ? "active" : ""} onClick={() => openNavigationSection("trade")}><LineChart size={19} /><span>Charts</span></button>
         <button className={marketNavigationActive ? "active" : ""} onClick={() => { if (!marketNavigationActive) openNavigationSection("watchlist"); }}><Bookmark size={19} /><span>Watchlist</span></button>
         <button className={activeNavigationSection === "fundamentals" ? "active" : ""} aria-label="Fundamental Analysis" title="Fundamental Analysis" onClick={() => openNavigationSection("fundamentals")}><BookOpenCheck size={19} /><span>Analysis</span></button>
         <button className={["holdings", "orders", "pnl"].includes(activeNavigationSection) ? "active" : ""} onClick={() => openNavigationSection("pnl")}><ChartNoAxesCombined size={19} /><span>P&amp;L</span></button>
-        {navigationHistory.backLabel && <button type="button" aria-label={hasTransientBackLayer() ? "Go back" : backTitle} title={hasTransientBackLayer() ? "Go back" : backTitle} onClick={navigationHistory.back}><ArrowLeft size={19}/><span>Back</span></button>}
       </nav>
 
       {analysisVisited && <RetainedView mode={fundamentalsOpen ? "visible" : "hidden"}><FundamentalWorkspace key={user?.id ?? "guest"} ownerId={user?.id ?? "guest"} instruments={stockUniverse} balance={balance} onSimulate={draft => {

@@ -193,6 +193,7 @@
 .delta-options-field { display: grid; gap: 4px; min-width: 0; }
 .delta-options-field label { font-size: 11px; font-weight: 650; color: var(--muted); }
 .delta-options-select { position: relative; display: grid; min-width: 0; }
+.delta-root-code { display: none; }
 .delta-options-select select {
   appearance: none; width: 100%; min-width: 0; min-height: 44px; padding: 0 23px 0 8px; border: 1px solid var(--line);
   border-radius: 9px; color: var(--ink); background: var(--soft); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
@@ -376,8 +377,55 @@
   background: var(--purple-soft);
   color: var(--purple);
 }
-.metal-option-link {
-  padding-bottom: 8px;
+.market-directory[data-category="options"] .market-directory-bar {
+  display: flex; align-items: center; gap: 6px; padding: 5px 6px 0;
+}
+.home-studio .market-directory[data-category="options"] .market-directory-bar .market-directory-tabs {
+  flex: 1; flex-wrap: nowrap; min-width: 0; margin: 0; padding: 2px; gap: 2px;
+}
+.home-studio .market-directory[data-category="options"] .market-directory-tabs > button {
+  flex: 1 1 auto; gap: 4px; padding: 0 4px; white-space: nowrap;
+}
+.market-directory-bar .market-directory-tabs svg { flex: none; }
+.market-directory-bar .option-strategy-trigger { gap: 5px; height: 40px; padding: 0 6px; }
+.market-directory-bar .silver-symbol {
+  display: grid; place-items: center; width: 22px; height: 22px;
+  border: 1px solid #a5b2c1; border-radius: 5px; color: #334155;
+  background: linear-gradient(145deg,#f4f7fa,#c0cbd9); font-size: 12px;
+}
+.market-directory-bar .silver-source { display: grid; gap: 2px; text-align: start; }
+.market-directory-bar .silver-source small { color: var(--muted); font-size: 10px; font-weight: 500; }
+.market-directory .delta-options { gap: 6px; padding: 5px 0 0; }
+.market-directory .delta-options-toolbar {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 5px; padding-inline: 6px;
+}
+.market-directory .delta-options-controls { grid-template-columns: minmax(0, 1fr) minmax(130px, 1.45fr); gap: 4px; }
+.market-directory .delta-options-field { position: relative; }
+.market-directory .delta-options-field label {
+  position: absolute; z-index: 1; top: 5px; left: 7px; font-size: 10px; line-height: 12px; pointer-events: none;
+}
+.market-directory .delta-options-select select {
+  height: 44px; padding: 14px 18px 0 6px; font-size: 12px; text-overflow: ellipsis;
+}
+.market-directory .delta-options-select svg { width: 13px; right: 4px; }
+.market-directory .delta-options-tools { gap: 4px; }
+.market-directory .delta-options-tools > button { height: 44px; }
+.market-directory .delta-options-tools svg { display: block; flex: none; width: 19px; height: 19px; }
+.market-directory > .delta-options-empty, .market-directory .delta-options > .delta-options-empty { padding: 4px 7px; }
+@media (max-width: 600px) {
+  .market-directory .delta-options-tools .option-strategy-trigger { width: 44px; padding: 0; }
+  .market-directory .delta-options-tools .option-strategy-trigger > span { display: none; }
+  /* Keep the full contract name in the native picker and the ticker on the closed control. */
+  .market-directory .delta-root-code {
+    position: absolute; inset: 1px 18px 1px 1px; display: flex; align-items: center;
+    overflow: hidden; padding: 14px 0 0 5px; pointer-events: none; border-radius: 8px 0 0 8px;
+    color: var(--ink); background: var(--soft); font-size: 12px; font-weight: 650;
+  }
+}
+@media (max-width: 350px) {
+  .market-directory-bar .option-strategy-trigger { gap: 3px; padding-inline: 4px; }
+  .market-directory-bar .silver-symbol { width: 18px; height: 18px; font-size: 11px; }
+  .market-directory .delta-options-tools :is(.option-strategy-trigger,.delta-options-refresh) { width: 40px; }
 }
 .market-directory-actions .option-strategy-trigger {
   flex: 0 0 auto;

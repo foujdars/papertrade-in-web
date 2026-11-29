@@ -1,5 +1,7 @@
 import { marketGroup, marketTicker, type DirectoryInstrument } from "./market-directory.ts";
 import { commodityLogo } from "./commodity-discovery.ts";
+import { deltaContractRoot } from "./global-contracts.ts";
+import { globalReferenceInstrument } from "./global-reference.ts";
 
 export type LogoInstrument = {
   symbol: string;
@@ -65,6 +67,11 @@ export function tokenLogoUrl(item: LogoInstrument): string | null {
   if (!looksGlobal(item)) return null;
   const listed = directoryItem(item);
   const group = marketGroup(listed);
+  if (group === "crypto") {
+    const root = item.underlyingSymbol || deltaContractRoot(item.symbol.replace(/-USD$/, ""));
+    if (!safeTicker.test(root)) return null;
+    return globalReferenceInstrument(`${root}-USD`) ? `/crypto/${root.toLowerCase()}.svg` : coincapLogo(root);
+  }
   const ticker = item.assetType === "OPTION" && item.underlyingSymbol && safeTicker.test(item.underlyingSymbol)
     ? item.underlyingSymbol
     : marketTicker(listed);

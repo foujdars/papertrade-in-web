@@ -10,6 +10,7 @@ const gold = {
   instrumentKey: "DELTA|C-XAUT-3500-171234", categories: ["GLOBAL", "OPTION", "METAL"],
   assetType: "OPTION", optionType: "CE", expiry, strikePrice: 3500, underlyingSymbol: "XAUT",
 };
+const nextGold = { ...gold, symbol: "C-XAUT-3500-241234", instrumentKey: "DELTA|C-XAUT-3500-241234", expiry: "2034-12-24T20:00:00.000Z" };
 const metals = ["XAUT", "SLVON"].map(root => ({
   symbol: root + "USD", name: root + " perpetual", exchange: "DELTA", price: 0, change: 0,
   instrumentKey: "DELTA|" + root + "USD", categories: ["GLOBAL", "METAL"], assetType: "FUTURE",
@@ -35,7 +36,7 @@ async function mockFeeds(page) {
         expiry: date, strikePrice: strike, underlyingSpotPrice: 2000, call: contract("CE", strike), put: contract("PE", strike),
       })) } : { expiries: [date] };
     }
-    if (url.pathname === "/api/global-markets" && params.get("mode") === "catalog") data = { instruments: [...metals, gold] };
+    if (url.pathname === "/api/global-markets" && params.get("mode") === "catalog") data = { instruments: [...metals, gold, nextGold] };
     if (url.pathname === "/api/global-markets" && params.get("mode") === "crypto-option-roots") data = { roots: ["XAUT"] };
     if (url.pathname === "/api/silver-options") data = params.get("series")
       ? { reference: 44, contracts: [{ id: "XAG-341217-43-C", series: expiry, strike: 43, kind: "CE", mark: 1.75, last: 1.7, multiplier: 1 }] }
@@ -123,6 +124,17 @@ async function walk(browser, platform) {
     await back(); await home("all");
 
     await button("Crypto", page.getByRole("group", { name: "Home markets" })).click();
+    if (!desktop) assert.deepEqual(await nav.getByRole("button").allTextContents(), ["Home", "Charts", "Watchlist", "Analysis", "P&L"]);
+    const directory = page.getByRole("region", { name: "Browse crypto" });
+    const bitcoin = directory.getByRole("button", { name: /Bitcoin spot/ });
+    await bitcoin.click(); await section("trade");
+    await back(); await home("global"); await bitcoin.waitFor();
+    await button("Options", directory).click();
+    await button("Silver options · Binance", directory).click();
+    await dialog("Option Strategy Builder").waitFor();
+    await back(); await dialog("Option Strategy Builder").waitFor({ state: "hidden" });
+    await pressed(button("Options", directory));
+    await back(); await pressed(button("Crypto", directory));
     await button("Gold & silver").click();
     await page.getByRole("button", { name: /Gold spot XAUUSD/ }).click();
     await dialog("XAUUSD spot chart").waitFor();
@@ -148,9 +160,11 @@ async function walk(browser, platform) {
       await pressed(button("Gold & silver"));
     }
     await button("Gold options").click();
+    await directory.getByLabel("Expiry (IST)").selectOption(nextGold.expiry);
     await page.locator(".delta-options .chain-chart").first().click();
     await section("trade"); await back();
     assert.equal(await page.getByLabel("Underlying", { exact: true }).inputValue(), "XAUT");
+    assert.equal(await directory.getByLabel("Expiry (IST)").inputValue(), nextGold.expiry);
     await back(); await page.getByRole("button", { name: /Gold spot XAUUSD/ }).waitFor();
 
     await button("Trade futures").click();
@@ -225,7 +239,8 @@ async function walk(browser, platform) {
     await button("Indian markets").click();
     await button("Holdings", page.locator(".home-portfolio-row")).click(); await section("holdings");
     await button("Explore stocks").click(); await section("trade"); await back(); await section("holdings");
-    await button("Back to Indian markets", desktop ? page.locator(".brand-navigation") : nav).click();
+    if (desktop) await button("Back to Indian markets", page.locator(".brand-navigation")).click();
+    else await back();
     await home("india");
     await button("Open positions", page.locator(".home-portfolio-row")).click();
     await back(); await button("Close positions").waitFor({ state: "hidden" }); await home("india");
