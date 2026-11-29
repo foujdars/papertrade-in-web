@@ -13,6 +13,72 @@ const listings = expiries.flatMap((expiry, index) => strikes.flatMap(strike => [
     optionType, expiry, strikePrice: strike, underlyingSymbol: "BTC", categories: ["GLOBAL", "CRYPTO"], price: 100, change: 0 };
 })));
 
+async function checkHomeControls(page, width) {
+  await page.getByRole("group", { name: "Home markets" }).getByRole("button", { name: "Crypto" }).click();
+  const directory = page.getByRole("region", { name: "Browse crypto" });
+  const rows = directory.locator(".market-directory-row");
+  await rows.first().waitFor();
+  const images = rows.locator("img");
+  assert.equal(await images.count(), 8);
+  await images.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+  assert.ok(await images.evaluateAll(images => images.every(image => image.naturalWidth > 0 && new URL(image.src).origin === location.origin)));
+  await directory.getByRole("button", { name: "Options", exact: true }).click();
+  await directory.getByRole("button", { name: "Buy 59,400 call at 101.25" }).waitFor();
+  const layout = await directory.evaluate(el => {
+    const toolbar = el.querySelector(".delta-options-toolbar");
+    const box = el.getBoundingClientRect();
+    const controls = [...el.querySelectorAll(".market-directory-bar button, .delta-options-toolbar :is(button,select)")];
+    const bounds = controls.map(control => control.getBoundingClientRect());
+    const allFit = bounds.every(rect => rect.left >= box.left && rect.right <= box.right);
+    const separate = bounds.every((a, i) => bounds.slice(i + 1).every(b =>
+      a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+    const iconsVisible = controls.filter(control => control.tagName === "BUTTON").every(button => {
+      const icon = button.querySelector("svg, .silver-symbol").getBoundingClientRect();
+      const rect = button.getBoundingClientRect();
+      return icon.width >= 14 && icon.height >= 14 && icon.left >= rect.left && icon.right <= rect.right;
+    });
+    const expiry = toolbar.querySelectorAll("select")[1];
+    const style = getComputedStyle(expiry);
+    const text = document.createElement("canvas").getContext("2d");
+    text.font = [style.fontWeight, style.fontSize, style.fontFamily].join(" ");
+    const expiryFits = text.measureText(expiry.selectedOptions[0].text).width <= expiry.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return { allFit, separate, iconsVisible, expiryFits, height: toolbar.getBoundingClientRect().bottom - box.top };
+  });
+  assert.ok(layout.allFit && layout.separate && layout.iconsVisible && layout.expiryFits && layout.height <= 105,
+    `Home category bar and option controls at ${width}px: ${JSON.stringify(layout)}`);
+  if (width === 390) await checkStrikeReturn(page, directory);
+}
+
+async function checkStrikeReturn(page, directory) {
+  const book = directory.getByRole("region", { name: "Option chain prices" });
+  const expiry = directory.getByLabel("Expiry (IST)");
+  await expiry.selectOption(expiries[1]);
+  const quote = book.getByRole("button", { name: "Buy 59,400 call at 101.25" });
+  await quote.waitFor();
+  for (const end of [true, false]) {
+    await book.evaluate((el, end) => { el.scrollTop = end ? el.scrollHeight : 0; }, end);
+    const charts = book.locator(".chain-chart");
+    const chart = end ? charts.last() : charts.first();
+    await chart.scrollIntoViewIfNeeded();
+    const offset = await book.evaluate(el => el.scrollTop);
+    await chart.click();
+    await page.locator('.terminal-shell[data-section="trade"]').waitFor();
+    const gate = Promise.withResolvers();
+    await page.route("**/api/global-markets?*mode=spread-chain*", async route => {
+      await gate.promise;
+      await route.fallback();
+    }, { times: 1 });
+    try {
+      await page.goBack();
+      await page.waitForFunction(offset => document.querySelector(".market-directory .chain-grid-scroll")?.scrollTop === offset, offset);
+    } finally { gate.resolve(); }
+    await quote.waitFor();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await book.evaluate(el => el.scrollTop), offset, "The first live quote preserves the returned strike");
+    assert.equal(await expiry.inputValue(), expiries[1]);
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH });
   try {
@@ -50,6 +116,7 @@ const listings = expiries.flatMap((expiry, index) => strikes.flatMap(strike => [
       await page.goto(origin, { waitUntil: "domcontentloaded" });
       if (width === 390) await page.getByRole("button", { name: "Use neon dark theme" }).click();
       const nav = page.locator(width < 941 ? ".mobile-bottom-nav" : ".main-nav");
+      await checkHomeControls(page, width);
       await nav.getByRole("button", { name: "Charts", exact: true }).click();
       const toolbar = page.locator(".trade-cockpit .chart-controls");
       await toolbar.getByRole("button", { name: "Trade BTC futures" }).waitFor();
@@ -74,7 +141,7 @@ const listings = expiries.flatMap((expiry, index) => strikes.flatMap(strike => [
       }
       if (width === 390) {
         await toolbar.getByRole("button", { name: /Change chart symbol/ }).click();
-        await toolbar.getByPlaceholder("Search stocks, BTC, gold or Brent").waitFor();
+        await toolbar.getByRole("textbox").waitFor();
         await toolbar.getByRole("button", { name: /Change chart symbol/ }).click();
         await toolbar.getByRole("button", { name: "Trade BTC futures" }).click();
         await page.getByRole("dialog", { name: "BTC futures" }).waitFor();
@@ -138,7 +205,7 @@ const listings = expiries.flatMap((expiry, index) => strikes.flatMap(strike => [
       assert.deepEqual(errors, []);
       await page.close();
     }
-    console.log("PASS: Delta chart toolbar and option dialog placement, alignment, scrolling, expiry, refresh, Strategy Builder and chart selection at 320–1440px.");
+    console.log("PASS: Spot logos, compact Home controls, Back to the selected strike, and Delta option dialog actions at 320–1440px.");
   } finally {
     await browser.close();
   }

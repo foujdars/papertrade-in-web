@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Bitcoin, CandlestickChart, Gem } from "lucide-react";
+import { ArrowUpRight, Bitcoin, CandlestickChart, Coins, Gem } from "lucide-react";
 import { useScreenField, useWorkspaceNavigation } from "./WorkspaceNavigation";
 import { StockLogo } from "@/components/StockLogo";
 import { compareMarketInstruments, isSupportedMarketInstrument, marketDisplayName, marketGroup, marketProductLabel, marketTicker, type DirectoryInstrument } from "@/lib/market-directory";
@@ -30,17 +30,22 @@ export function MarketDirectory({ market, instruments, onOpen }: { market: "indi
     navigation?.remember();
     setGroup(next); setOptionRoot(root); setLimit(8);
   };
-  return <section className="home-section market-directory" aria-label={market === "india" ? "Browse Indian markets" : "Browse crypto"}>
-    <nav className="market-directory-tabs" aria-label="Market categories">
-      {market === "global" ? <><button aria-pressed={group === "crypto"} onClick={() => switchGroup("crypto")}><Bitcoin size={17}/><span>Crypto</span></button>
-        <button aria-pressed={group === "options"} onClick={() => switchGroup("options")}><CandlestickChart size={17}/><span>Options</span></button>
-        <button aria-pressed={group === "commodities"} onClick={() => switchGroup("commodities")}><Gem size={17}/><span>Gold &amp; silver</span></button>
-      </> : ["stocks", "indices", "mcx"].map(key => <button key={key} aria-pressed={indianType === key} onClick={() => { if (indianType !== key) navigation?.remember(); setIndianType(key); setLimit(8); }}><span>{key === "stocks" ? "Stocks" : key === "mcx" ? "MCX" : "Indices"}</span></button>)}
-    </nav>
-    {selected === "options" ? <>
-      <div className="market-directory-list metal-option-link"><OptionStrategyButton context={silverOptions} label="Silver options · Binance"/></div>
+  return <section className="home-section market-directory" data-category={selected} aria-label={market === "india" ? "Browse Indian markets" : "Browse crypto"}>
+    <div className="market-directory-bar">
+      <nav className="market-directory-tabs" aria-label="Market categories">
+        {market === "global" ? <><button aria-pressed={group === "crypto"} onClick={() => switchGroup("crypto")}><Bitcoin size={17}/><span>Crypto</span></button>
+          <button aria-pressed={group === "options"} onClick={() => switchGroup("options")}><CandlestickChart size={17}/><span>Options</span></button>
+          <button aria-pressed={group === "commodities"} onClick={() => switchGroup("commodities")}><Gem size={17}/><span>Gold &amp; silver</span></button>
+        </> : ["stocks", "indices", "mcx"].map(key => <button key={key} aria-pressed={indianType === key} onClick={() => { if (indianType !== key) navigation?.remember(); setIndianType(key); setLimit(8); }}><span>{key === "stocks" ? "Stocks" : key === "mcx" ? "MCX" : "Indices"}</span></button>)}
+      </nav>
+      {selected === "options" && <OptionStrategyButton context={silverOptions} label="Silver options · Binance">
+        <span className="silver-symbol" aria-hidden="true">Ag</span>
+        <span className="silver-source">Silver<small>Binance</small></span>
+      </OptionStrategyButton>}
+    </div>
+    {selected === "options" ?
       <DeltaOptionList locationKey={`home.chain.${optionRoot}`} key={optionRoot} instruments={cryptoOptions} initialRoot={optionRoot} onOpen={onOpen}/>
-    </> : <>
+    : <>
       <div className="market-directory-list">
         {selected === "commodities" && (Object.keys(METAL_SPOT) as MetalSpotSymbol[]).map(symbol => <div key={symbol} className="market-directory-actions">
           <button type="button" className="market-directory-row" onClick={() => setSpot(symbol)}>
@@ -55,7 +60,8 @@ export function MarketDirectory({ market, instruments, onOpen }: { market: "indi
           const root = deltaChartOptionRoot(item);
           return <div key={item.instrumentKey ?? item.symbol} className="market-directory-actions">
             <button onClick={() => onOpen(item.symbol)} className="market-directory-row">
-              <StockLogo {...item} size={38} className={`market-directory-monogram ${selected}`} />
+              <StockLogo {...item} size={38} className={`market-directory-monogram ${selected}`}
+                fallback={selected === "crypto" ? <Coins size={20} aria-hidden="true"/> : undefined} />
               <span className="market-directory-identity"><b>{marketDisplayName(item)}</b><small>{selected === "commodities" ? item.symbol : marketTicker(item)} <span>· {selected === "commodities" ? "Delta India perpetual · USD" : marketProductLabel(item)}</span></small></span>
               <span className="market-directory-open"><ArrowUpRight size={18}/><small>Chart</small></span>
             </button>

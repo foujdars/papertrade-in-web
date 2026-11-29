@@ -21,6 +21,8 @@
 .home-studio .market-directory-monogram.commodities { color: #8a720a; background: #b99c1618; }
 .home-studio .market-directory-row .stock-logo.has-company-logo { background: #fff; color: inherit; }
 .home-studio .market-directory-row .stock-logo img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.home-studio .market-directory-row .stock-logo.crypto { border: 0; border-radius: 50%; color: var(--purple); background: var(--soft); }
+.home-studio .market-directory-row .stock-logo.crypto img { padding: 0; }
 .home-studio .market-directory-identity { display: grid; flex: 1; min-width: 0; gap: 5px; }
 .home-studio .market-directory-identity b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 550; }
 .home-studio .market-directory-identity small { color: var(--muted); font-size: 10px; line-height: 1.5; }

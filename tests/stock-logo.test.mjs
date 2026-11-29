@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import ts from "typescript";
 import * as logos from "../lib/stock-logo.ts";
+import { GLOBAL_REFERENCE_INSTRUMENTS } from "../lib/global-reference.ts";
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const reliance = { symbol: "RELIANCE", instrumentKey: "NSE_EQ|INE002A01018" };
@@ -22,14 +23,26 @@ test("renamed and newly supplied symbols resolve by ISIN; unknown stocks fall ba
   assert.equal(logos.resolveStockLogo({ symbol: "UNKNOWN" }, directory), null);
 });
 
-test("global tokens use allowlisted logo CDNs and sanitized tickers, never path injection", () => {
+test("every listed crypto spot pair has bundled artwork shared by its Delta contracts", async () => {
+  for (const spot of GLOBAL_REFERENCE_INSTRUMENTS) {
+    const root = spot.symbol.split("-")[0];
+    const src = `/crypto/${root.toLowerCase()}.svg`;
+    assert.equal(logos.tokenLogoUrl(spot), src);
+    assert.equal(logos.tokenLogoUrl({ symbol: spot.symbol }), src);
+    assert.equal(logos.tokenLogoUrl({ symbol: root + "USD", instrumentKey: "DELTA|" + root + "USD" }), src);
+    assert.match(await source("public" + src), /<svg\b/);
+  }
+});
+
+test("global tokens use bundled artwork or allowlisted CDNs and sanitized tickers", () => {
   const empty = new Map();
-  assert.equal(logos.resolveStockLogo({ symbol: "BTCUSD", instrumentKey: "DELTA|BTCUSD", categories: ["GLOBAL", "CRYPTO"] }, empty), "https://assets.coincap.io/assets/icons/btc@2x.png");
+  assert.equal(logos.tokenLogoUrl({ symbol: "BTCUSD_281134", instrumentKey: "DELTA|BTCUSD_281134" }), "/crypto/btc.svg");
+  assert.equal(logos.tokenLogoUrl({ symbol: "NEARUSD", instrumentKey: "DELTA|NEARUSD" }), "https://assets.coincap.io/assets/icons/near@2x.png");
   assert.equal(logos.resolveStockLogo({ symbol: "AAPLXUSD", instrumentKey: "DELTA|AAPLXUSD", categories: ["GLOBAL", "US_MARKET"] }, empty), "https://assets.parqet.com/logos/symbol/AAPL?format=png");
   assert.equal(logos.resolveStockLogo({ symbol: "XAUTUSD", instrumentKey: "DELTA|XAUTUSD", categories: ["GLOBAL", "METAL"] }, empty), "https://assets.coincap.io/assets/icons/xaut@2x.png");
   assert.equal(logos.resolveStockLogo({ symbol: "SLVONUSD", instrumentKey: "DELTA|SLVONUSD", categories: ["GLOBAL", "METAL"] }, empty), "https://assets.parqet.com/logos/symbol/SLV?format=png");
   assert.equal(logos.resolveStockLogo({ symbol: "BRENT", instrumentKey: "TVC|UKOIL", categories: ["GLOBAL", "ENERGY"] }, empty), "https://assets.parqet.com/logos/symbol/BZ?format=png");
-  assert.equal(logos.resolveStockLogo({ symbol: "C-BTC-100000-010127", instrumentKey: "DELTA|C-BTC-100000-010127", categories: ["GLOBAL", "OPTION"], assetType: "OPTION", underlyingSymbol: "BTC" }, empty), "https://assets.coincap.io/assets/icons/btc@2x.png");
+  assert.equal(logos.resolveStockLogo({ symbol: "C-BTC-100000-010127", instrumentKey: "DELTA|C-BTC-100000-010127", categories: ["GLOBAL", "OPTION"], assetType: "OPTION", underlyingSymbol: "BTC" }, empty), "/crypto/btc.svg");
   assert.equal(logos.tokenLogoUrl({ symbol: "../xUSD", instrumentKey: "DELTA|../xUSD" }), null);
   assert.equal(logos.tokenLogoUrl({ symbol: "RELIANCE", instrumentKey: "NSE_EQ|INE002A01018" }), null);
 });

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { CandlestickChart } from "lucide-react";
+import { WORKSPACE_SCROLL_RESTORED } from "./WorkspaceNavigation";
 import type { OptionQuoteCurrency, SpreadContract } from "@/lib/vertical-spread";
 import type { BasketLeg, BasketSide } from "@/lib/option-basket";
 
@@ -27,6 +28,14 @@ export function OptionChainTable({ contracts, reference, currency, onSide, onCha
   const positioned = useRef<{ series?: string; focusStrike?: number; atmJump: number } | null>(null);
   const series = contracts[0]?.series;
   const atmStrike = rows[nearest]?.strike;
+  useLayoutEffect(() => {
+    const box = scroll.current;
+    if (!focusAtm || !box) return;
+    // A delayed first quote must respect the strike restored by Back, including the top row.
+    const keepPosition = () => { positioned.current = { series, focusStrike, atmJump }; };
+    box.addEventListener(WORKSPACE_SCROLL_RESTORED, keepPosition);
+    return () => box.removeEventListener(WORKSPACE_SCROLL_RESTORED, keepPosition);
+  }, [focusAtm, series, focusStrike, atmJump]);
   useEffect(() => {
     const box = scroll.current;
     if (!focusAtm || !box || !box.clientHeight) return;
@@ -39,7 +48,8 @@ export function OptionChainTable({ contracts, reference, currency, onSide, onCha
     const port = getComputedStyle(box).overflowY === "visible" ? box.closest<HTMLElement>(".spread-builder-embedded") : box;
     if (!port) return;
     const headingHeight = box.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-    port.scrollTop += row.getBoundingClientRect().top - port.getBoundingClientRect().top - (port.clientHeight + headingHeight - row.offsetHeight) / 2;
+    const rowTop = row.getBoundingClientRect().top - port.getBoundingClientRect().top;
+    port.scrollBy(0, rowTop - (port.clientHeight + headingHeight - row.offsetHeight) / 2);
     positioned.current = { series, focusStrike, atmJump };
   }, [series, focusAtm, focusStrike, atmStrike, atmJump]);
   const priceFormat = useMemo(() => new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {

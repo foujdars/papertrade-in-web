@@ -27,11 +27,14 @@ export function DeltaOptionList({ instruments, initialRoot, initialExpiry, selec
   const byRoot = useMemo(() => deltaOptionDirectory(instruments), [instruments]);
   const [requestedRoot, setRoot] = useScreenField(locationKey + ".root", initialRoot ?? "");
   const [requestedExpiry, setExpiry] = useScreenField(locationKey + ".expiry", initialExpiry ?? "");
-  const roots = [...byRoot.keys()].sort();
-  const root = byRoot.has(requestedRoot) ? requestedRoot : roots[0] ?? "";
-  const contracts = byRoot.get(root) ?? [];
-  const expiries = [...new Set(contracts.map(item => item.expiry))].sort();
-  const expiry = expiries.includes(requestedExpiry) ? requestedExpiry : expiries[0] ?? "";
+  const { roots, root, contracts, expiries, expiry } = useMemo(() => {
+    const roots = [...byRoot.keys()].sort();
+    const root = byRoot.has(requestedRoot) ? requestedRoot : roots[0] ?? "";
+    const contracts = byRoot.get(root) ?? [];
+    const expiries = [...new Set(contracts.map(item => item.expiry))].sort();
+    const expiry = expiries.includes(requestedExpiry) ? requestedExpiry : expiries[0] ?? "";
+    return { roots, root, contracts, expiries, expiry };
+  }, [byRoot, requestedRoot, requestedExpiry]);
   const desk = useOptionDesk();
   const controlsId = useId();
   const [reload, setReload] = useState(0);
@@ -47,10 +50,10 @@ export function DeltaOptionList({ instruments, initialRoot, initialExpiry, selec
   const live = feed?.key === key ? feed : undefined;
   const book = useMemo(() => {
     const quotes = new Map(live?.chain?.contracts.map(item => [item.id, item]));
-    return (byRoot.get(root) ?? []).filter(item => item.expiry === expiry).map((item): SpreadContract =>
+    return contracts.filter(item => item.expiry === expiry).map((item): SpreadContract =>
       quotes.get(item.symbol) ?? { id: item.symbol, series: expiry, strike: item.strikePrice, kind: item.optionType,
         multiplier: null, bid: null, ask: null, last: null });
-  }, [byRoot, root, expiry, live]);
+  }, [contracts, expiry, live]);
   if (!roots.length) return <p className="delta-options-empty" role="status">No listed options</p>;
   return <div className="delta-options">
     <div className="delta-options-toolbar">
@@ -61,6 +64,7 @@ export function DeltaOptionList({ instruments, initialRoot, initialExpiry, selec
             <select id={controlsId + "-root"} value={root} onChange={event => { setRoot(event.target.value); setExpiry(""); }}>
               {roots.map(value => <option key={value} value={value}>{value === "XAUT" ? "XAUT · Tether Gold" : value}</option>)}
             </select>
+            <span className="delta-root-code" aria-hidden="true">{root}</span>
             <ChevronDown size={15} aria-hidden="true" />
           </span>
         </div>
@@ -81,7 +85,7 @@ export function DeltaOptionList({ instruments, initialRoot, initialExpiry, selec
       </div>
     </div>
     {(!live || live.error || live.chain?.quoteWarning) && <p className="delta-options-empty" role="status">{live?.error ?? live?.chain?.quoteWarning ?? "Loading quotes…"}</p>}
-    <OptionChainTable contracts={book} reference={live?.chain?.reference ?? null} currency="USD" selected={selectedSymbol} focusAtm
+    <OptionChainTable key={key} contracts={book} reference={live?.chain?.reference ?? null} currency="USD" selected={selectedSymbol} focusAtm
       onChart={contract => onOpen(contract.id)} onSide={(contract, side) => desk?.tradeDelta(contract.id, side)}/>
   </div>;
 }

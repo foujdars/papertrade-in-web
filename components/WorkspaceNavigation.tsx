@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useState, type Dispatch, type S
 
 // Only store view selections here. Quotes, orders and wallet balances have their own stores.
 export type WorkspaceFields = Record<string, unknown>;
+export const WORKSPACE_SCROLL_RESTORED = "papertrade:scroll-restored";
 export const WorkspaceNavigation = createContext<{
   fields: WorkspaceFields;
   setFields: Dispatch<SetStateAction<WorkspaceFields>>;

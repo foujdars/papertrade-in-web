@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { ChartNoAxesCombined, X } from "lucide-react";
@@ -26,17 +26,19 @@ export function StrategyDialog({ context, onClose, returnFocus }: {
   </AppDialog>;
 }
 
-export function OptionStrategyButton(props: { option: Instrument } | { context: BuilderContext; label?: string }) {
-  const [open, setOpen] = useState(false);
+type StrategyButtonProps = ({ option: Instrument } | { context: BuilderContext; label?: string }) & { children?: ReactNode };
+
+export function OptionStrategyButton(props: StrategyButtonProps) {
+  const [dialogHost, setDialogHost] = useState<Element | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const context = "context" in props ? props.context : optionBuilderContext(props.option);
   const label = "label" in props ? props.label ?? "Strategy builder" : "Strategy builder";
   return <>
-    <button ref={trigger} type="button" className="option-strategy-trigger" onClick={() => setOpen(true)}
-      title={label} aria-label={label === "Strategy builder" ? "Open Strategy Builder" : label} aria-haspopup="dialog" aria-expanded={open}>
-      <ChartNoAxesCombined size={18} aria-hidden="true"/><span>{label}</span>
+    <button ref={trigger} type="button" className="option-strategy-trigger"
+      onClick={event => setDialogHost(event.currentTarget.closest(".terminal-shell") ?? document.body)}
+      title={label} aria-label={label === "Strategy builder" ? "Open Strategy Builder" : label} aria-haspopup="dialog" aria-expanded={Boolean(dialogHost)}>
+      {props.children ?? <><ChartNoAxesCombined size={18} aria-hidden="true"/><span>{label}</span></>}
     </button>
-    {open && createPortal(<StrategyDialog context={context} returnFocus={trigger} onClose={() => setOpen(false)}/>,
-      trigger.current?.closest(".terminal-shell") ?? document.body)}
+    {dialogHost && createPortal(<StrategyDialog context={context} returnFocus={trigger} onClose={() => setDialogHost(null)}/>, dialogHost)}
   </>;
 }
