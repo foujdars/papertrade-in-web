@@ -3,10 +3,11 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { ChartLine, Check, Crosshair, Layers2, List, Minus, Plus, Trash2, X } from "lucide-react";
 import { basketPayoff, legPrice, presetLegs, priceBasket, selectBasketLeg, type BasketLeg, type BasketPreset, type BasketSide, type PricedLeg } from "@/lib/option-basket";
-import type { PremiumSource, SpreadChain, StrategyContract } from "@/lib/vertical-spread";
+import { optionMoneyFormatter, type OptionQuoteCurrency, type PremiumSource, type SpreadChain, type StrategyContract } from "@/lib/vertical-spread";
 import { OptionChainTable } from "./OptionChainTable";
 import { StrategyPresetPicker } from "./StrategyPresetPicker";
 import { BasketPayoff } from "./BasketPayoff";
+import { SilverOptionChart } from "./SilverOptionChart";
 import { AppDialog } from "./AppDialog";
 import { formatFuturesExpiry } from "@/lib/listed-futures";
 import { useOptionDesk, type BasketOrder } from "./OptionDeskContext";
@@ -15,7 +16,7 @@ const views = [{ id: "chain", label: "Chain", icon: List }, { id: "basket", labe
 export type BasketDraft = { legs: BasketLeg[]; source: PremiumSource; multiplier: string };
 
 export function BasketWorkspace({ chain, currency, market, root, rootLabel, expiry, expiryAt, asOf, initialContract, initialStrike, initialKind, dataReady, draft, onDraft }: {
-  chain: SpreadChain; currency: "USD" | "INR"; market: BasketOrder["market"]; root: string; rootLabel: string; expiry: string;
+  chain: SpreadChain; currency: OptionQuoteCurrency; market: BasketOrder["market"] | null; root: string; rootLabel: string; expiry: string;
   expiryAt?: number; asOf: number; initialContract?: string; initialStrike?: number; initialKind?: "CE" | "PE"; dataReady: boolean;
   draft?: BasketDraft; onDraft: (draft: BasketDraft) => void;
 }) {
@@ -23,12 +24,13 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
   const id = useId();
   const seed = chain.contracts.find(c => initialContract ? c.id === initialContract : c.strike === initialStrike && c.kind === initialKind);
   const [state, setState] = useState<BasketDraft>(() => draft ?? {
-    legs: seed?.multiplier ? selectBasketLeg([], seed.id, "BUY") : [], source: "market", multiplier: "1",
+    legs: seed?.multiplier ? selectBasketLeg([], seed.id, "BUY") : [], source: market === null ? "mark" : "market", multiplier: "1",
   });
   const { legs, source, multiplier } = state;
   const [view, setView] = useState<(typeof views)[number]["id"]>("chain");
   const [atmJump, setAtmJump] = useState(0);
   const [detail, setDetail] = useState<"prices" | "metrics">("prices");
+  const [optionChart, setOptionChart] = useState<string>();
   const [futurePicker, setFuturePicker] = useState(false);
   const [review, setReview] = useState<PricedLeg[] | null>(null);
   const [sending, setSending] = useState(false);
@@ -45,7 +47,7 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
     return items;
   }, [chain.contracts, futures]);
   const locale = currency === "INR" ? "en-IN" : "en-US";
-  const money = useMemo(() => new Intl.NumberFormat(locale, {style: "currency", currency, maximumFractionDigits: currency === "USD" ? 6 : 2}), [locale, currency]);
+  const money = useMemo(() => optionMoneyFormatter(currency), [currency]);
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }), [locale]);
   const label = (c: StrategyContract) => c.kind === "FUT" ? c.symbol : number.format(c.strike) + (c.kind === "CE" ? " Call" : " Put");
   const selected = legs.filter(leg => leg.enabled !== false);
@@ -65,7 +67,7 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
   function add(contract: StrategyContract, side: BasketSide) {
     const next = selectBasketLeg(legs, contract.id, side);
     edit({legs: next.map(leg => leg.id === contract.id ? { ...leg, enabled: true,
-      manual: leg.manual || String((side === "BUY" ? contract.ask : contract.bid) ?? contract.last ?? "") } : leg)});
+      manual: leg.manual || String((side === "BUY" ? contract.ask : contract.bid) ?? contract.last ?? (market === null ? contract.mark : undefined) ?? "") } : leg)});
   }
   function applyPreset(id: BasketPreset) {
     edit({ legs: presetLegs(chain.contracts, id, seed?.strike ?? chain.reference, source), multiplier: "1" });
@@ -88,10 +90,10 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
       result = basketPayoff(priced);
     } catch (reason) { issue = (reason as Error).message; }
   }
-  const orderable = !!desk && !!result && source === "market" && dataReady && !sending && !checking;
-  const balance = desk?.available[currency];
+  const orderable = !!market && !!desk && !!result && source === "market" && dataReady && !sending && !checking;
+  const balance = currency === "USDT" ? null : desk?.available[currency];
   async function beginReview() {
-    if (!desk || !orderable || submitting.current) return;
+    if (!market || !desk || !orderable || submitting.current) return;
     submitting.current = true;
     setChecking(true);
     setError("");
@@ -106,7 +108,7 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
     }
   }
   async function confirm() {
-    if (!desk || !review || !orderable || submitting.current) return;
+    if (!market || !desk || !review || !orderable || submitting.current) return;
     submitting.current = true;
     setSending(true);
     setError("");
@@ -129,8 +131,8 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
   return <div className="basket-desk" data-view={view}>
     <div className="desk-actions">
       <StrategyPresetPicker underlying={rootLabel} expiry={expiry} hasLegs={!!legs.length} disabled={sending || checking} onApply={applyPreset}/>
-      <button className="desk-add-future" type="button" ref={futureTrigger} disabled={sending} aria-haspopup="dialog" onClick={() => setFuturePicker(true)}>
-        <Plus size={15}/>Add futures</button>
+      {market && <button className="desk-add-future" type="button" ref={futureTrigger} disabled={sending} aria-haspopup="dialog" onClick={() => setFuturePicker(true)}>
+        <Plus size={15}/>Add futures</button>}
     </div>
     <nav className="basket-views" aria-label="Strategy builder views">{views.map(({id, label, icon: Icon}) =>
       <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}><Icon size={15}/>{label}{id === "basket" && <b>{selected.length}</b>}</button>)}</nav>
@@ -143,7 +145,7 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
         <span>{currency} per unit</span></div>
       {initialContract && !seed && <p className="spread-message">The chart contract is no longer in this chain.</p>}
       <OptionChainTable contracts={chain.contracts} reference={chain.reference} currency={currency} legs={selected} atmJump={atmJump} focusAtm
-        selected={seed?.id} focusStrike={initialStrike ?? seed?.strike} onSide={add} allowUnquoted={source !== "market"} detail={detail}/>
+        selected={seed?.id} focusStrike={initialStrike ?? seed?.strike} onSide={add} onChart={market === null ? contract => setOptionChart(contract.id) : undefined} allowUnquoted={source !== "market"} detail={detail}/>
     </section>
     <div className="desk-analysis">
     <div className="desk-analysis-scroll">
@@ -170,20 +172,20 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
           <label className="desk-lots">Lots<input aria-label={"Lots for " + name} type="number" min={1} max={100000} step={1} disabled={sending} value={leg.lots} onChange={e => update(leg.id,{lots:e.target.value})}/></label>
           <button type="button" className="desk-remove" disabled={sending} aria-label={"Remove " + name} onClick={() => edit({legs:legs.filter(item => item.id !== leg.id)})}><Trash2 size={15}/></button>
           <div className="desk-leg-price">{source === "manual" ? <label>Entry price <input aria-label={"Entry price for " + name} type="number" min={0} step="any" value={leg.manual} disabled={sending} onChange={e => update(leg.id,{manual:e.target.value})}/></label> :
-            <span>{source === "last" ? "LTP" : leg.side === "BUY" ? "Ask" : "Bid"} <strong>{price === null ? "—" : money.format(price)}</strong></span>}</div>
+            <span>{source === "mark" ? "Mark" : source === "last" ? "LTP" : leg.side === "BUY" ? "Ask" : "Bid"} <strong>{price === null ? "—" : money.format(price)}</strong></span>}</div>
         </div>;
       })}</div>
       <div className="desk-pricing"><label>Entry prices<select value={source} disabled={sending} onChange={e => changeSource(e.target.value as PremiumSource)}>
-        <option value="market">Market · ask / bid</option><option value="last">Last traded price</option><option value="manual">Manual entry</option>
+        <option value="market">Market · ask / bid</option><option value="last">Last traded price</option>{market === null && <option value="mark">Mark price</option>}<option value="manual">Manual entry</option>
       </select></label>{result && <div><small>Net option {result.debit < 0 ? "credit" : "debit"}</small><strong>{money.format(Math.abs(result.debit))}</strong></div>}</div>
     </section>
     <section className="spread-card basket-payoff" aria-label="Strategy payoff">
       <div className="desk-card-head"><h2>Strategy payoff</h2><span className="desk-count">{currency} · before fees</span></div>
-      {result ? <BasketPayoff result={result} legs={priced} contracts={chain.contracts} money={money} reference={chain.reference} asOf={asOf} expiryAt={expiryAt}/> :
+      {result ? <BasketPayoff result={result} legs={priced} contracts={chain.contracts} money={money} currency={currency} reference={chain.reference} asOf={asOf} expiryAt={expiryAt}/> :
         <div className="desk-empty"><ChartLine size={26}/><strong>{issue ? "Check selected legs" : "Payoff preview"}</strong><p>{issue || "Select contracts to see the payoff curve, scenarios, and Greeks."}</p></div>}
     </section>
     </div>
-    <footer className="desk-order">
+    {market && <footer className="desk-order">
       {(error || notice || issue) && <p className="desk-order-message" role={error ? "alert" : "status"}>{error || notice || issue}</p>}
       {!!selected.length && (source !== "market" || !dataReady) && <p className="desk-order-message">{source !== "market" ? "Switch entry prices to Market to place paper orders." : "Refresh the chain for market pricing."}</p>}
       {review && <div className="basket-confirm" aria-label="Confirm paper orders">
@@ -197,8 +199,9 @@ export function BasketWorkspace({ chain, currency, market, root, rootLabel, expi
         <button type="button" className="basket-primary" disabled={!orderable} onClick={() => {
           if (review) void confirm(); else void beginReview();
         }}>{sending ? "Placing…" : checking ? "Checking quotes…" : review ? "Place paper basket" : "Review paper basket"}</button></div>
-    </footer>
+    </footer>}
     </div>
+    {optionChart && <SilverOptionChart key={optionChart} symbol={optionChart} onClose={() => setOptionChart(undefined)}/>}
     {futurePicker && <AppDialog className="desk-future-dialog" label="Add futures contract" containEscape returnFocus={futureTrigger} onClose={() => setFuturePicker(false)}>
       <div className="desk-card-head"><h2>Add futures contract</h2><button type="button" aria-label="Close futures picker" className="desk-remove" onClick={() => setFuturePicker(false)}><X size={18}/></button></div>
       {futures.length ? <div className="desk-future-list">{futures.map(future => <div key={future.id}><div className="desk-future-name"><strong>{future.symbol}</strong><small>{formatFuturesExpiry(future.futureExpiry)} · {number.format(future.multiplier!)} / lot</small></div>

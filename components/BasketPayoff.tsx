@@ -16,8 +16,8 @@ function axisLabel(value: number) {
   return value !== 0 && Math.abs(value) < 1 ? String(Number(value.toPrecision(3))) : compact.format(value);
 }
 
-export function BasketPayoff({ result, legs, contracts, money, reference, asOf, expiryAt }: {
-  result: ReturnType<typeof basketPayoff>; legs: PricedLeg[]; contracts: SpreadContract[]; money: Intl.NumberFormat;
+export function BasketPayoff({ result, legs, contracts, money, currency, reference, asOf, expiryAt }: {
+  result: ReturnType<typeof basketPayoff>; legs: PricedLeg[]; contracts: SpreadContract[]; money: Pick<Intl.NumberFormat, "format">; currency: string;
   reference: number | null; asOf: number; expiryAt?: number;
 }) {
   const [view, setView] = useState<(typeof views)[number]>("P&L chart");
@@ -74,7 +74,6 @@ export function BasketPayoff({ result, legs, contracts, money, reference, asOf, 
   const minGap = oiStrikes.slice(1).reduce((gap,s,i) => Math.min(gap,x(s)-x(oiStrikes[i])),16);
   const barWidth = Math.min(7,minGap*.42);
   const targetValue = estimate(price);
-  const currency = money.resolvedOptions().currency;
   const targetControl = modelReady ? <div className="desk-target">
     <label>Target date <strong>{targetFormat.format(targetAt)} IST</strong>
       <input aria-label="Target date" aria-valuetext={targetFormat.format(targetAt) + " IST"} type="range" min={0} max={100} value={targetPercent} onChange={e => setTargetPercent(Number(e.target.value))}/></label>

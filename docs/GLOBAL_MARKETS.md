@@ -6,7 +6,9 @@ Open **Crypto** on Home to browse spot charts and Delta Exchange India futures a
 
 Spot charts use public Coinbase Exchange candle data with Kraken as a fallback. They are available for charting and replay. Paper orders use the observed Delta Exchange India order book and published contract specifications for crypto derivatives. The app does not submit orders to the exchange.
 
-The crypto catalogue and option chains exclude tokenised stocks and commodities. Quotes and settlement observations remain available for older practice positions in retired markets so that positions can close and wallet records can reconcile.
+Under **Crypto → Gold & silver**, XAUUSD and XAGUSD open OANDA reference charts via TradingView. Delta Exchange India supplies XAUTUSD and SLVONUSD perpetuals for paper trading and the XAUT gold option chain. Binance supplies XAGUSDT silver option listings, quotes and trade candles for analysis in the Strategy Builder. The silver chain is quoted in USDT and does not submit orders to the Delta paper wallet.
+
+The crypto catalogue and option chains exclude tokenised stocks and global commodities outside the supported gold and silver products. Quotes and settlement observations remain available for older practice positions in retired markets so that positions can close and wallet records can reconcile.
 
 ## Simulation boundaries
 

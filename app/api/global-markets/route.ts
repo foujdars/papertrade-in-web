@@ -1,5 +1,5 @@
 import {
-  isNonCryptoDeltaProduct,
+  isUnsupportedDeltaProduct,
   normalizeGlobalCandles,
   normalizeDeltaCatalogue,
   normalizePerpQuote,
@@ -170,11 +170,11 @@ export async function GET(request: Request) {
     const product = await delta(`products/${symbol}`, 300000);
     const kind = product.contract_type;
     if (!["perpetual_futures", "futures", "call_options", "put_options"].includes(kind) || product.quoting_asset?.symbol !== "USD" || product.settling_asset?.symbol !== "USD") throw new Error("Unsupported Delta contract.");
-    let retired = isNonCryptoDeltaProduct(product, symbol);
+    let retired = isUnsupportedDeltaProduct(product, symbol);
     if (!retired && kind !== "perpetual_futures") {
       const underlyingSymbol = `${deltaContractRoot(symbol)}USD`;
       const underlying = await delta(`products/${underlyingSymbol}`, 300000).catch(() => null);
-      retired = Boolean(underlying && isNonCryptoDeltaProduct(underlying, underlyingSymbol));
+      retired = Boolean(underlying && isUnsupportedDeltaProduct(underlying, underlyingSymbol));
     }
     if (mode === "candles") {
       if (retired) {

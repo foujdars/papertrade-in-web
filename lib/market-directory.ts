@@ -1,7 +1,8 @@
 /** Discovery order is editorial (familiar names first), not a live market-cap ranking. */
 import { globalReferenceInstrument, isGlobalReferenceKey } from "./global-reference.ts";
+import { isMetalSpotSymbol } from "./metal-spot.ts";
 import { compareCommodityPriority } from "./commodity-discovery.ts";
-import { isKnownNonCryptoDeltaSymbol } from "./global-contracts.ts";
+import { isKnownNonCryptoDeltaSymbol, isSupportedDeltaMetalSymbol } from "./global-contracts.ts";
 export type MarketGroup = "india" | "us" | "crypto" | "commodities";
 export type DirectoryInstrument = { symbol: string; name: string; instrumentKey?: string; categories: string[]; assetType?: string };
 const leaders: Record<MarketGroup, string[]> = {
@@ -13,16 +14,19 @@ const leaders: Record<MarketGroup, string[]> = {
 export function marketGroup(item: DirectoryInstrument): MarketGroup {
   const tags = (item.categories ?? []).map(tag => tag.toUpperCase());
   if (!item.instrumentKey?.startsWith("DELTA|") && !item.instrumentKey?.startsWith("TVC|") && !tags.includes("GLOBAL")) return "india";
-  if (tags.some(tag => ["METAL", "GOLD", "ENERGY", "COMMODITY", "COMMODITIES"].includes(tag)) || /^(XAUT|PAXG|SLVON|BRENT|UKOIL|USOIL|XAG)(USD)?$/.test(item.symbol)) return "commodities";
+  if (tags.some(tag => ["METAL", "GOLD", "ENERGY", "COMMODITY", "COMMODITIES"].includes(tag)) || /^(XAU|XAUT|PAXG|SLVON|BRENT|UKOIL|USOIL|XAG)(USD)?$/.test(item.symbol)) return "commodities";
   if (tags.includes("US_MARKET")) return "us";
   return "crypto";
 }
 export function isSupportedMarketInstrument(item: DirectoryInstrument): boolean {
   const key = item.instrumentKey ?? "";
   if (isGlobalReferenceKey(key)) return Boolean(globalReferenceInstrument(key.slice(4)));
-  if (key.startsWith("TVC|")) return false;
+  if (key.startsWith("TVC|")) return isMetalSpotSymbol(item.symbol) && key === `TVC|${item.symbol}`;
   const group = marketGroup(item);
-  return group === "india" || (group === "crypto" && key.startsWith("DELTA|") && !isKnownNonCryptoDeltaSymbol(key.slice(6)));
+  if (group === "india") return true;
+  if (!key.startsWith("DELTA|")) return false;
+  const symbol = key.slice(6);
+  return group !== "us" && (isSupportedDeltaMetalSymbol(symbol) || (group === "crypto" && !isKnownNonCryptoDeltaSymbol(symbol)));
 }
 
 export function marketTicker(item: DirectoryInstrument): string {

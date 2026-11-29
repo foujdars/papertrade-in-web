@@ -1,5 +1,5 @@
 import { globalReferenceInstrument, isGlobalReferenceKey } from "./global-reference.ts";
-import { isKnownNonCryptoDeltaSymbol } from "./global-contracts.ts";
+import { isKnownNonCryptoDeltaSymbol, isSupportedDeltaMetalSymbol } from "./global-contracts.ts";
 import { MARKET_GREEN } from "./market-colours.ts";
 import type { Candle } from "./market";
 
@@ -24,7 +24,7 @@ export type ComparedSymbol = {
 };
 
 export function isComparedKey(value: unknown): value is string {
-  return typeof value === "string" && (!value.startsWith("DELTA|") || !isKnownNonCryptoDeltaSymbol(value.slice(6))) && (COMPARE_KEY_PATTERN.test(value) ||
+  return typeof value === "string" && (!value.startsWith("DELTA|") || (!isKnownNonCryptoDeltaSymbol(value.slice(6)) || isSupportedDeltaMetalSymbol(value.slice(6)))) && (COMPARE_KEY_PATTERN.test(value) ||
     (isGlobalReferenceKey(value) && Boolean(globalReferenceInstrument(value.slice(4)))));
 }
 

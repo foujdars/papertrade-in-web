@@ -4,6 +4,7 @@ import { bookPrices, positiveQuote, reportedGreeks, type SpreadChain, type Sprea
 import type { IndianBook } from "./option-basket-orders";
 
 export type SpreadMarket = "india" | "crypto" | "metals";
+export const BINANCE_SILVER_ROOT = "XAGUSDT";
 
 async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, { cache: "no-store", signal });
@@ -21,6 +22,7 @@ export async function loadSpreadUnderlyings(signal: AbortSignal) {
 
 function providerUrl(market: Exclude<SpreadMarket, "india">, root: string, series = "") {
   if (market === "crypto") {
+    if (root === BINANCE_SILVER_ROOT) return `/api/silver-options?${new URLSearchParams({ series })}`;
     return `/api/global-markets?${new URLSearchParams({ mode: "spread-chain", underlying: root, series })}`;
   }
   return `/api/upstox/commodities?${new URLSearchParams({ optionRoot: root, series })}`;

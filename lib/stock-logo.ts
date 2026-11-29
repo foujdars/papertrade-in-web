@@ -18,6 +18,7 @@ const CRYPTO_ROOTS = new Set([
   "XLM", "ETC", "AAVE", "MKR", "CRV", "LDO", "RENDER", "INJ", "SEI", "TIA", "WIF", "BONK", "POL", "TAO",
 ]);
 const COMMODITY_LOGOS: Record<string, string> = {
+  XAU: parqetLogo("GLD")!,
   XAUT: coincapLogo("XAUT")!,
   PAXG: coincapLogo("PAXG")!,
   SLVON: parqetLogo("SLV")!,
@@ -48,7 +49,7 @@ function directoryItem(item: LogoInstrument): DirectoryInstrument {
   const tags = item.categories ?? [];
   const root = (item.underlyingSymbol || item.symbol.replace(/USD$/, "")).toUpperCase();
   const inferred = tags.length ? tags : CRYPTO_ROOTS.has(root) ? ["GLOBAL", "CRYPTO"]
-    : /^(XAUT|PAXG|SLVON|BRENT|UKOIL|USOIL|XAG|COPPER)(USD)?$/.test(item.symbol) || item.instrumentKey?.startsWith("TVC|") ? ["GLOBAL", "METAL"]
+    : /^(XAU|XAUT|PAXG|SLVON|BRENT|UKOIL|USOIL|XAG|COPPER)(USD)?$/.test(item.symbol) || item.instrumentKey?.startsWith("TVC|") ? ["GLOBAL", "METAL"]
     : /^[A-Z]{1,5}[XB]$/.test(root) ? ["GLOBAL", "US_MARKET"]
     : ["GLOBAL", "CRYPTO"];
   return {

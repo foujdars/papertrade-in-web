@@ -344,3 +344,42 @@
 .chain-order-dialog label { display: grid; gap: 5px; font-size: 12px; }.chain-order-dialog input { min-height: 38px; padding-inline: 8px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; }
 .chain-order-dialog .basket-primary { width: 100%; padding: 9px; background: var(--purple); color: white; border: 0; border-radius: 7px; }
 .chain-contract[data-current="true"] { box-shadow: inset 0 -2px var(--purple); border-radius: 4px; }
+
+.terminal-shell .metal-chart-dialog {
+  width: min(920px, calc(100% - 24px));
+}
+.metal-chart-frame {
+  position: relative;
+  min-width: 0;
+  height: min(62dvh, 560px);
+  min-height: 240px;
+}
+.metal-chart-source {
+  display: inline-block;
+  margin: 10px 14px;
+  color: var(--purple);
+}
+.metal-chart-timeframes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px;
+}
+.metal-chart-timeframes button {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.metal-chart-timeframes button[aria-pressed="true"] {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+.metal-option-link {
+  padding-bottom: 8px;
+}
+.market-directory-actions .option-strategy-trigger {
+  flex: 0 0 auto;
+  align-self: center;
+}

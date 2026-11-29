@@ -68,6 +68,7 @@ import { GLOBAL_CHART_INSTRUMENTS, deltaOptionSymbolFromInstrumentKey, deltaSymb
 import { GlobalOptionTicket } from './GlobalOptionTicket';
 import { OptionDeskContext, type BuilderContext, type BasketOrder } from "./OptionDeskContext";
 import { StrategyDialog } from "./OptionStrategyButton";
+import { BINANCE_SILVER_ROOT } from "@/lib/spread-chain-client";
 import { FuturesTradeDialog } from "./FuturesTradeDialog";
 import { compareFutures, futuresRootKey, isListedFuture, type FuturesScope } from "@/lib/listed-futures";
 import { ChainOrderDialog } from "./ChainOrderDialog";
@@ -3069,11 +3070,14 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
             window.history.replaceState({ ...window.history.state, papertradeChart: { instrument, timeframe: frame } }, "", url);
           }} />;
 
+  const openSilverOptions = selected.instrumentKey === "DELTA|SLVONUSD"
+    ? () => setEntryBuilder({ initialMarket: "crypto", initialRoot: BINANCE_SILVER_ROOT, initialExpiry: "" })
+    : undefined;
   const chartSymbolControlProps = {
     instrument: selected, venue: selectedVenueLabel, expanded: showTradeSymbols,
     onToggle: () => setShowTradeSymbols(value => !value), compared: !!comparedSymbols.length,
     onCompare: () => { setShowTimeframeMenu(false); setShowChartFunctions(false); setShowChartStyleMenu(false); setShowComparePicker(true); },
-    onOptions: selectedDeltaOptions?.length ? () => setDeltaOptionListOpen(true) : selectedFnoUnderlying?.optionContracts ? () => void openFnoUnderlying(selectedFnoUnderlying) : undefined,
+    onOptions: selectedDeltaOptions?.length ? () => setDeltaOptionListOpen(true) : openSilverOptions ?? (selectedFnoUnderlying?.optionContracts ? () => void openFnoUnderlying(selectedFnoUnderlying) : undefined),
     onFutures: hasChartFutures ? openFuturesForChart : undefined,
     optionsDisabled: openingUnderlyingKey === selectedFnoUnderlying?.instrumentKey, styled: chartStyle !== 'candles',
     onStyle: () => { setShowTimeframeMenu(false); setShowChartFunctions(false); setShowComparePicker(false); setShowChartStyleMenu(true); },

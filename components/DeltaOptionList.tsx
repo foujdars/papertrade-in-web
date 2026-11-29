@@ -57,7 +57,7 @@ export function DeltaOptionList({ instruments, initialRoot, initialExpiry, selec
           <label htmlFor={controlsId + "-root"}>Underlying</label>
           <span className="delta-options-select">
             <select id={controlsId + "-root"} value={root} onChange={event => { setRoot(event.target.value); setExpiry(""); }}>
-              {roots.map(value => <option key={value} value={value}>{value}</option>)}
+              {roots.map(value => <option key={value} value={value}>{value === "XAUT" ? "XAUT · Tether Gold" : value}</option>)}
             </select>
             <ChevronDown size={15} aria-hidden="true" />
           </span>

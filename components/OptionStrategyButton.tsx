@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { ChartNoAxesCombined, X } from "lucide-react";
 import { AppDialog } from "./AppDialog";
+import { BINANCE_SILVER_ROOT } from "@/lib/spread-chain-client";
 import { optionBuilderContext } from "@/lib/option-builder-context";
 import type { Instrument } from "@/lib/market";
 import { useOptionDesk, type BuilderContext } from "./OptionDeskContext";
@@ -18,21 +19,22 @@ export function StrategyDialog({ context, onClose, returnFocus }: {
   return <AppDialog className="spread-dialog" label="Option Strategy Builder" returnFocus={returnFocus} containEscape onClose={onClose}>
     <header className="spread-dialog-heading">
       <span className="spread-dialog-mark"><ChartNoAxesCombined size={20} aria-hidden="true"/></span>
-      <h2>Strategy builder</h2><span className="desk-paper-mode">Paper trading</span>
+      <h2>Strategy builder</h2><span className="desk-paper-mode">{context.initialRoot === BINANCE_SILVER_ROOT ? "Strategy analysis" : "Option strategies"}</span>
       <button className="spread-close" type="button" aria-label="Close Strategy Builder" onClick={onClose}><X size={18}/></button>
     </header>
     <Builder key={JSON.stringify([desk?.owner, context])} embedded {...context}/>
   </AppDialog>;
 }
 
-export function OptionStrategyButton(props: { option: Instrument } | { context: BuilderContext }) {
+export function OptionStrategyButton(props: { option: Instrument } | { context: BuilderContext; label?: string }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const context = "context" in props ? props.context : optionBuilderContext(props.option);
+  const label = "label" in props ? props.label ?? "Strategy builder" : "Strategy builder";
   return <>
     <button ref={trigger} type="button" className="option-strategy-trigger" onClick={() => setOpen(true)}
-      title="Strategy builder" aria-label="Open Strategy Builder" aria-haspopup="dialog" aria-expanded={open}>
-      <ChartNoAxesCombined size={18} aria-hidden="true"/><span>Strategy builder</span>
+      title={label} aria-label={label === "Strategy builder" ? "Open Strategy Builder" : label} aria-haspopup="dialog" aria-expanded={open}>
+      <ChartNoAxesCombined size={18} aria-hidden="true"/><span>{label}</span>
     </button>
     {open && createPortal(<StrategyDialog context={context} returnFocus={trigger} onClose={() => setOpen(false)}/>,
       trigger.current?.closest(".terminal-shell") ?? document.body)}

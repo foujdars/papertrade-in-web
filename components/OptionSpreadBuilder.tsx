@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock3, RefreshCw } from "lucide-react";
 import { MCX_SPREAD_PRODUCTS } from "@/lib/mcx-spread-chain";
-import { loadCryptoOptionRoots, loadSpreadChain, loadSpreadSeries, loadSpreadUnderlyings, type SpreadMarket } from "@/lib/spread-chain-client";
+import { BINANCE_SILVER_ROOT, loadCryptoOptionRoots, loadSpreadChain, loadSpreadSeries, loadSpreadUnderlyings, type SpreadMarket } from "@/lib/spread-chain-client";
 import { BasketWorkspace, type BasketDraft } from "./BasketWorkspace";
+import { optionMoneyFormatter, type OptionQuoteCurrency } from "@/lib/vertical-spread";
 import type { BuilderContext } from "@/lib/option-builder-context";
 
 const marketLabels = { india: "Indian markets", crypto: "Crypto" };
 const sources = { india: "NSE via Upstox", crypto: "Delta Exchange India", metals: "MCX via Upstox" };
-const cryptoNames: Record<string,string> = { BTC: "BTC · Bitcoin", ETH: "ETH · Ethereum" };
+const cryptoNames: Record<string,string> = { BTC: "BTC · Bitcoin", ETH: "ETH · Ethereum", XAUT: "XAUT · Tether Gold · Delta" };
 const metals = Object.entries(MCX_SPREAD_PRODUCTS).map(([id, product]) => ({ id, label: `${id} · ${product.label} · MCX` }));
 const dateFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const timeFormat = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -48,11 +49,15 @@ export function OptionSpreadBuilder({ initialMarket, initialRoot, initialExpiry,
   const choices = market === "india" ? [...(india.data ?? []).map(item => ({
     id: item.instrumentKey,
     label: !item.name || item.name.toLowerCase() === item.symbol.toLowerCase() ? item.symbol : `${item.symbol} · ${item.name}`,
-  })), ...metals] : (crypto.data ?? []).map(id => ({id, label: cryptoNames[id] ?? id}));
+  })), ...metals] : [
+    ...(crypto.data ?? []).map(id => ({ id, label: cryptoNames[id] ?? id })),
+    { id: BINANCE_SILVER_ROOT, label: "XAGUSDT · Silver · Binance" },
+  ];
   const root = requestedRoot ? choices.find(item => item.id === requestedRoot)?.id
     ?? india.data?.find(item => market === "india" && item.symbol === requestedRoot)?.instrumentKey ?? ""
-    : choices.find(item => item.id === "NSE_INDEX|Nifty 50")?.id ?? (market === "india" && india.loading ? "" : choices[0]?.id) ?? "";
+    : choices.find(item => item.id === "NSE_INDEX|Nifty 50")?.id ?? (india.loading || crypto.loading ? "" : choices[0]?.id) ?? "";
   const underlying = india.data?.find(item => item.instrumentKey === root);
+  const silver = market === "crypto" && root === BINANCE_SILVER_ROOT;
   const metal = market === "india" && Object.hasOwn(MCX_SPREAD_PRODUCTS, root) ? MCX_SPREAD_PRODUCTS[root as keyof typeof MCX_SPREAD_PRODUCTS] : undefined;
   const feedMarket: SpreadMarket = metal ? "metals" : market;
   const loadSeries = useMemo(() => (signal: AbortSignal) => loadSpreadSeries(feedMarket, root, underlying, signal), [feedMarket, root, underlying]);
@@ -75,12 +80,12 @@ export function OptionSpreadBuilder({ initialMarket, initialRoot, initialExpiry,
     document.addEventListener("visibilitychange", update);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, [chainKey]);
-  const isDelta = market === "crypto";
-  const currency = isDelta ? "USD" : "INR";
-  const error = series.error ?? chain.error ?? (metal ? undefined : india.error ?? crypto.error);
-  const loading = (!metal && india.loading) || crypto.loading || series.loading || chain.loading;
+  const isCrypto = market === "crypto";
+  const currency: OptionQuoteCurrency = silver ? "USDT" : isCrypto ? "USD" : "INR";
+  const error = series.error ?? chain.error ?? (metal || silver ? undefined : india.error ?? crypto.error);
+  const loading = (!metal && india.loading) || (!silver && crypto.loading) || series.loading || chain.loading;
 
-  const expiryAt = expiry && (isDelta ? Date.parse(expiry.id) : feedMarket === "india" ? Date.parse(expiry.expiry + "T15:30:00+05:30") : undefined);
+  const expiryAt = expiry && (isCrypto ? Date.parse(expiry.id) : feedMarket === "india" ? Date.parse(expiry.expiry + "T15:30:00+05:30") : undefined);
   const minutes = expiryAt && chain.asOf ? Math.max(0, Math.ceil((expiryAt - chain.asOf) / 60_000)) : 0;
   const seeded = feedMarket === initialMarket && requestedRoot === initialRoot && requestedSeries === initialExpiry;
   return <div className={`spread-builder${embedded ? " spread-builder-embedded" : ""}`}>
@@ -103,8 +108,8 @@ export function OptionSpreadBuilder({ initialMarket, initialRoot, initialExpiry,
         </select>
       </label>
       <div className="desk-feed-reference"><small>{metal ? "Underlying future" : "Underlying price"}</small>
-        <strong>{chain.data?.reference ? formatter(currency).format(chain.data.reference) : "—"}</strong></div>
-      <div className="desk-feed-source"><strong>{sources[feedMarket]}</strong><small>{chain.asOf ? `Updated ${timeFormat.format(chain.asOf)} IST` : "Awaiting quotes"}</small></div>
+        <strong>{chain.data?.reference ? optionMoneyFormatter(currency).format(chain.data.reference) : "—"}</strong></div>
+      <div className="desk-feed-source"><strong>{silver ? "Binance · Analysis only" : sources[feedMarket]}</strong><small>{chain.asOf ? `Updated ${timeFormat.format(chain.asOf)} IST` : "Awaiting quotes"}</small></div>
       <button type="button" className="spread-refresh" title="Refresh quotes" aria-label="Refresh quotes" onClick={() => {
         if (error || !expiry) retrySeries(value => value + 1);
         reloadChain(value => value + 1);
@@ -113,7 +118,7 @@ export function OptionSpreadBuilder({ initialMarket, initialRoot, initialExpiry,
         <div className="desk-expiry-heading"><strong>Expiry</strong>{expiryAt && chain.asOf ? <span><Clock3 size={12}/>{minutes ? `${Math.floor(minutes/1440)}d ${Math.floor(minutes%1440/60)}h ${minutes%60}m` : "Expired"}</span> : metal ? <span>{metal.unit}</span> : null}</div>
         <div className="desk-expiry-strip" ref={expiryStrip} role="group" aria-label="Option expiry">
           {series.data?.map(item => <button type="button" key={item.id} aria-pressed={item.id === expiry?.id}
-            title={dateFormat.format(Date.parse(item.expiry)) + (isDelta ? ` · ${timeFormat.format(Date.parse(item.id))} IST` : item.detail ? " · " + item.detail : "")}
+            title={dateFormat.format(Date.parse(item.expiry)) + (isCrypto ? ` · ${timeFormat.format(Date.parse(item.id))} IST` : item.detail ? " · " + item.detail : "")}
             onClick={() => setSeries(item.id)}>{shortDate.format(Date.parse(item.expiry))}{item.detail && <small>{item.detail}</small>}</button>)}
           {!series.data?.length && <span>{series.loading ? "Loading expiries…" : "No expiries available"}</span>}
         </div>
@@ -127,13 +132,9 @@ export function OptionSpreadBuilder({ initialMarket, initialRoot, initialExpiry,
         (requestedSeries && series.data?.length && !expiry) ? "This chart’s expiry is unavailable. Choose a listed expiry." : "No listed options"}</p>}
     {chain.data?.quoteWarning && !chain.error && <p className="spread-message" role="status">{chain.data.quoteWarning}</p>}
     </div>
-    {!!chain.data?.contracts.length && <BasketWorkspace key={chainKey} chain={chain.data} currency={currency} market={feedMarket}
+    {!!chain.data?.contracts.length && <BasketWorkspace key={chainKey} chain={chain.data} currency={currency} market={silver ? null : feedMarket}
       root={root} rootLabel={underlying?.symbol ?? root} expiry={expiry!.id} dataReady={!chain.error && !chain.data.quoteWarning}
       expiryAt={expiryAt} asOf={chain.asOf!} draft={drafts.current.get(chainKey)} onDraft={draft => drafts.current.set(chainKey, draft)}
       initialContract={seeded ? initialContract : undefined} initialStrike={seeded ? initialStrike : undefined} initialKind={seeded ? initialKind : undefined} />}
   </div>;
-}
-
-function formatter(currency: "INR" | "USD") {
-  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency, maximumFractionDigits: currency === "USD" ? 6 : 2 });
 }

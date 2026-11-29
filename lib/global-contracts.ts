@@ -21,6 +21,11 @@ export function deltaContractRoot(symbol: string) {
   return deltaOptionRoot(symbol) ?? symbol.replace(/USD(?:_[A-Z0-9]+)?$/, "");
 }
 
+export function isSupportedDeltaMetalSymbol(symbol: string) {
+  const root = deltaContractRoot(symbol);
+  return root === "XAUT" || root === "SLVON";
+}
+
 export const isKnownNonCryptoDeltaSymbol = (symbol: string) =>
   nonCryptoDeltaRoots.has(deltaContractRoot(symbol));
 
