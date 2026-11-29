@@ -18,7 +18,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
     await page.route('**/*.supabase.co/**', r => r.abort());
     await page.route('**/api/**', r => {
       const url = new URL(r.request().url());
-      let json = { ok: true, quotes: {}, instruments: [], candles: [], entries: [], ipos: [], underlyings: [] };
+      let json = { ok: true, quotes: {}, instruments: [], candles: [], entries: [], underlyings: [] };
       if (url.pathname === '/api/market/session') {
         const mcx = url.searchParams.get('exchange') === 'MCX';
         json = { ok: true, session: { date: '2026-10-07', checkedAt: now, status: mcx ? 'NORMAL_OPEN' : 'NORMAL_CLOSE', source: mcx ? 'MCX' : 'NSE', sessions: [{ start: Date.parse('2026-10-07T03:30:00Z'), end: Date.parse(mcx ? '2026-10-07T18:00:00Z' : '2026-10-07T10:00:00Z') }] } };

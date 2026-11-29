@@ -51,8 +51,8 @@
 }
 :root:root .terminal-shell[data-platform="web"][data-theme] { color: var(--app-ink); background: var(--app-canvas); }
 
-/* Major workspaces: lists, charts, research, portfolio, news, IPOs and Bot. */
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.workspace,.home-workspace,.global-markets,.market-discovery-panel,.news-workspace,.ipo-discovery-panel,.navigation-page-backdrop,.fno-focus-workspace) {
+/* Major workspaces: lists, charts, research, portfolio and Bot. */
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.workspace,.home-workspace,.global-markets,.market-discovery-panel,.navigation-page-backdrop,.fno-focus-workspace) {
   color: var(--app-ink); background: var(--app-canvas);
 }
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(.navigation-page,.watchlist-panel,.order-ticket,.chart-area,.drawing-toolbar,.topbar,.mobile-bottom-nav,.fno-chart-card,.fno-trade-dock,.global-chart,.global-ticket) {
@@ -61,7 +61,7 @@
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(.chart-controls,.instrument-header,.chart-statusbar,.mobile-panel-head,.modal-head,.option-sheet-header,.option-sheet-columns,.notification-center-actions) {
   color: var(--app-muted); background: var(--app-surface); border-color: var(--app-border);
 }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.home-section,.home-index-card,.home-market-card-v2,.home-discovery-card,.market-result-card,.market-stock-card,.scanner-strategy-details,.news-list article,.ipo-card,.allotment-card,.ipo-compact-card,.ipo-calendar,.ipo-detail-studio,.bot-card,.fa-results,.fa-company-review,.research-top-scroll,.research-peer-scroll,.holdings-overview-card,.holdings-list-card,.pnl-calendar-card,.pnl-equity-card,.pnl-win-card,.pnl-metric-card,.global-metrics,.global-instruments) {
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.home-section,.home-index-card,.home-market-card-v2,.home-discovery-card,.market-result-card,.market-stock-card,.scanner-strategy-details,.bot-card,.fa-results,.fa-company-review,.research-top-scroll,.research-peer-scroll,.holdings-overview-card,.holdings-list-card,.pnl-calendar-card,.pnl-equity-card,.pnl-win-card,.pnl-metric-card,.global-metrics,.global-instruments) {
   color: var(--app-ink); background: var(--app-surface); border-color: var(--app-border); box-shadow: 0 2px 8px var(--app-shadow);
 }
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(.instrument-row,.holding-row,.position-row,.order-row,.pnl-trade-row,.global-positions,.global-orders,.global-history,.fa-run-summary,.bot-runtime,.bot-fields input,.home-stock-preview,.home-risk-meter,.virtual-balance-card) {
@@ -89,12 +89,12 @@
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(.modern-select-options > button,.watchlist-selector-options > button,.chart-study-grid > button,.chart-function-grid > button,.drawing-library-grid > button,.timeframe-groups button,.fno-timeframe-menu nav button) {
   color: var(--app-ink); background: var(--app-surface); border-color: var(--app-border);
 }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.modern-select-options > button[aria-selected="true"],.watchlist-selector-options > button.active,.drawing-library-grid > button.active,.timeframe-groups button.active,.density-picker button.active,.fa-tabs button[aria-pressed="true"],.bot-presets button[aria-pressed="true"],.scanner-family-tabs button.active,.market-scanner-tabs button.active,.ipo-filter-tabs button.active,.ipo-status-chips button.active) {
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.modern-select-options > button[aria-selected="true"],.watchlist-selector-options > button.active,.drawing-library-grid > button.active,.timeframe-groups button.active,.density-picker button.active,.fa-tabs button[aria-pressed="true"],.bot-presets button[aria-pressed="true"],.scanner-family-tabs button.active,.market-scanner-tabs button.active) {
   color: var(--app-accent); background: var(--app-accent-soft); border-color: var(--app-accent);
 }
 
 /* Filled product actions have a theme-specific label colour (cyan needs dark ink). */
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.primary-button,.funds-submit,.research-primary,.bot-start,.coach-primary,.scanner-run-button,.scanner-mode-toggle button.active,.market-section-tabs button.active,.market-group-tabs button.active,.fno-list-tabs button.active,.fno-order-modes button.active,.fno-chart-menu-tabs > button.active,.ipo-board-tabs button.active,.ipo-refresh-button,.ipo-filter-tabs button.active small,.ipo-research-link > svg) {
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.primary-button,.funds-submit,.research-primary,.bot-start,.coach-primary,.scanner-run-button,.scanner-mode-toggle button.active,.market-section-tabs button.active,.market-group-tabs button.active,.fno-list-tabs button.active,.fno-order-modes button.active,.fno-chart-menu-tabs > button.active) {
   color: var(--app-on-accent); background: var(--app-accent); border-color: var(--app-accent); box-shadow: var(--app-active-shadow);
 }
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(.main-nav .nav-active,.mobile-bottom-nav button.active,.theme-toggle,.brand b,.launch-brand em) {
@@ -103,11 +103,11 @@
 :root:root .terminal-shell[data-platform="web"][data-theme] .main-nav { --purple: var(--app-accent); background: var(--app-surface); }
 :root:root .terminal-shell[data-platform="web"][data-theme] .main-nav button { color: var(--app-muted); }
 :root:root .terminal-shell[data-platform="web"][data-theme] .main-nav .nav-active { color: var(--app-accent); border-bottom-color: var(--app-accent); }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.icon-button,.api-button,.funds-button,.download-button,.suggestion-button,.chart-watchlist-star,.chart-derivatives-link,.star-button,.global-tabs button,.ipo-board-tabs button,.ipo-filter-tabs button) {
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.icon-button,.api-button,.funds-button,.download-button,.suggestion-button,.chart-watchlist-star,.chart-derivatives-link,.star-button,.global-tabs button) {
   border-color: var(--app-border); color: var(--app-muted); background: var(--app-surface); box-shadow: none;
 }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.global-tabs button.active,.ipo-board-tabs button.active) { color: var(--app-on-accent); background: var(--app-accent); border-color: var(--app-accent); }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.main-nav button,.icon-button,.modern-select-options > button,.instrument-row,.ipo-card,.bot-assets button):hover {
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.global-tabs button.active) { color: var(--app-on-accent); background: var(--app-accent); border-color: var(--app-accent); }
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.main-nav button,.icon-button,.modern-select-options > button,.instrument-row,.bot-assets button):hover {
   border-color: var(--app-accent-line); background: var(--app-raised);
 }
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible {
@@ -115,12 +115,9 @@
 }
 
 /* Quiet text and headings override old hardcoded per-screen neon colours. */
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.eyebrow,.ticket-heading small,.notification-item p,.notification-item small,.notification-empty span,.home-section small,.ipo-facts small,.ipo-compact-facts dt,.ipo-card > footer,.ipo-disclaimer,.news-item-source,.market-result-card small,.scanner-story p,.chart-statusbar) { color: var(--app-muted); }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.notification-item b,.notification-empty b,.more-menu-panel > header b,.modal-head h2,.ticket-heading h2,.instrument-header h2,.ipo-card header b,.ipo-card-identity h3,.allotment-card header b,.bot-card h3,.pnl-stat-grid b,.position-row b,.holding-row b) { color: var(--app-ink); }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.ipo-company-mark,.ipo-company-logo:not(:has(img)),.symbol-avatar) { color: var(--app-accent); background: var(--app-accent-soft); border-color: var(--app-border); }
-:root:root .terminal-shell[data-platform="web"][data-theme] .ipo-card::before { background: var(--app-accent); }
-:root:root .terminal-shell[data-platform="web"][data-theme] .ipo-card.open::before { background: var(--market-green); }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.ipo-research-link,.scanner-open-chart,.notification-item-icon,.account-sync,.auth-privacy-note) { color: var(--app-accent); background: var(--app-accent-soft); border-color: var(--app-border); }
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.eyebrow,.ticket-heading small,.notification-item p,.notification-item small,.notification-empty span,.home-section small,.market-result-card small,.scanner-story p,.chart-statusbar) { color: var(--app-muted); }
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.notification-item b,.notification-empty b,.more-menu-panel > header b,.modal-head h2,.ticket-heading h2,.instrument-header h2,.bot-card h3,.pnl-stat-grid b,.position-row b,.holding-row b) { color: var(--app-ink); }
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.scanner-open-chart,.notification-item-icon,.account-sync,.auth-privacy-note) { color: var(--app-accent); background: var(--app-accent-soft); border-color: var(--app-border); }
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(.positive,.up) { color: var(--app-positive) !important; }
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(.negative,.down) { color: var(--app-negative) !important; }
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(.fa-badge.review,.technical-monitor-state,.price-alert-status.pending,.price-alert-status.filled) { color: var(--app-positive); background: var(--app-positive-soft); }
@@ -189,20 +186,20 @@
 :root:root .terminal-shell[data-platform="web"][data-theme="neon"] :is(.main-nav .nav-active,.brand b,.theme-toggle) {
   text-shadow: 0 0 14px #53f2df48;
 }
-:root:root .terminal-shell[data-platform="web"][data-theme="neon"] :is(.home-section,.bot-card,.ipo-card,.home-market-card-v2) {
+:root:root .terminal-shell[data-platform="web"][data-theme="neon"] :is(.home-section,.bot-card,.home-market-card-v2) {
   box-shadow: inset 0 1px 0 #8dc5ff0c, 0 8px 24px #080f1c24;
 }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.instrument-row,.home-index-card,.home-discovery-card,.ipo-card,.icon-button,.home-market-chooser > button) {
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.instrument-row,.home-index-card,.home-discovery-card,.icon-button,.home-market-chooser > button) {
   transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
-:root:root .terminal-shell[data-platform="web"][data-theme] :is(.instrument-row,.home-discovery-card,.ipo-card,.icon-button):hover {
+:root:root .terminal-shell[data-platform="web"][data-theme] :is(.instrument-row,.home-discovery-card,.icon-button):hover {
   border-color: var(--app-accent-line); box-shadow: var(--app-glow);
 }
 :root:root .terminal-shell[data-platform="web"][data-theme] :is(.holding-row,.position-row,.order-row,.pnl-trade-row) {
   font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root:root .terminal-shell[data-platform="web"][data-theme] :is(.instrument-row,.home-index-card,.home-discovery-card,.ipo-card,.icon-button,.home-market-chooser > button) { transition: none; }
+  :root:root .terminal-shell[data-platform="web"][data-theme] :is(.instrument-row,.home-index-card,.home-discovery-card,.icon-button,.home-market-chooser > button) { transition: none; }
 }
 
 }

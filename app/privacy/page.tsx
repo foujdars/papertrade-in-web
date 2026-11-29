@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
               <li><b>Paper-trading information:</b> virtual balance, simulated orders and positions, holdings, watchlists, chart preferences, protections, and P&amp;L records that you save or generate.</li>
               <li><b>Technical information:</b> ordinary security and diagnostic information processed by our hosting and authentication providers, such as request timestamps, IP address, browser or device type, and error information.</li>
               <li><b>Optional notifications:</b> if you enable background delivery, we register a device messaging token with your account identifier, notification choices, last active time and daily completed-paper-trade count. Firebase Cloud Messaging delivers permitted updates; Firestore stores these registrations. No PAN, holdings, trade prices or P&amp;L amounts are included in this registration.</li>
-              <li><b>IPO and trade alerts:</b> server checks support scheduled IPO reminders and verified allotment updates without keeping the app open. Android can also monitor configured paper-trade price levels while its background service runs. Delivery depends on connectivity and operating-system restrictions. Notification history, preferences and duplicate-prevention records are stored on your device.</li>
+              <li><b>Trade alerts:</b> server checks support configured alerts while the app is closed. Android can also monitor configured paper-trade price levels while its background service runs. Delivery depends on connectivity and operating-system restrictions. Notification history, preferences and duplicate-prevention records are stored on your device.</li>
             </ul>
           </section>
 
@@ -38,13 +38,12 @@ export default function PrivacyPolicyPage() {
           <section className={styles.section}>
             <h2>3. Service providers and sharing</h2>
             <p>Google provides sign-in, Supabase provides authentication and cloud database services, Vercel hosts the website and secure server routes, and Upstox supplies market data. These providers process limited information needed to perform their services under their own privacy terms. We do not sell your information or share it for third-party advertising.</p>
-            <p>Indian equity logos load from Upstox. US-linked token logos load from Parqet, and crypto or commodity token logos load from CoinCap. IPO company logos are loaded from Chittorgarh’s image service. Loading these images sends ordinary connection information, such as your IP address, to that service; we omit referrer information and cross-origin credentials. Research links open Chittorgarh in a new tab. We do not attach your account, portfolio, PAN, or payment information to these requests or links.</p>
+            <p>Indian equity logos load from Upstox. US-linked token logos load from Parqet, and crypto or commodity token logos load from CoinCap. Loading these images sends ordinary connection information, such as your IP address, to that service; we omit referrer information and cross-origin credentials. We do not attach your account, portfolio, PAN, or payment information to these requests.</p>
           </section>
 
           <section className={styles.section}>
             <h2>4. Broker and market data</h2>
             <p>Paper orders remain simulations and are not sent to Upstox, a broker, or an exchange. The production Upstox credential is held on the server and is not included in the Android application or sent to your browser.</p>
-            <p>IPO allotment buttons open an official registrar or exchange website. Enter your PAN or application details only on that external website; PaperTrade does not request, receive or store those details. The external website handles information you enter under its own privacy policy.</p>
           </section>
 
           <section className={styles.section}>
@@ -54,7 +53,7 @@ export default function PrivacyPolicyPage() {
 
           <section className={styles.section}>
             <h2>6. Retention and deletion</h2>
-            <p>Signing out disconnects notifications on the current device; account deletion removes notification registrations for all your devices. The notification scheduler removes registrations inactive for more than 90 days. You can independently turn off IPO updates, allotment alerts or your own trade alerts, or pause notifications for a week. Optional review and practice reminders are off by default.</p>
+            <p>Signing out disconnects notifications on the current device; account deletion removes notification registrations for all your devices. The notification scheduler removes registrations inactive for more than 90 days. You can change notification preferences or pause notifications for a week. Optional review and practice reminders are off by default.</p>
             <p>Your account profile and synchronized trading state are retained while your account is active. You may permanently delete them from the profile menu or through the <Link href="/delete-account">account deletion page</Link>. Deletion removes your Supabase authentication account and associated profile and cloud trading data. Hosting providers may retain limited security logs for their normal operational or legal periods.</p>
           </section>
 

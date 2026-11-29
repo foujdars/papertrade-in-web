@@ -24,31 +24,27 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
  await page.getByRole('tab',{name:'Explore',exact:true}).click();
  const researchTools=page.getByRole('region',{name:'Research and tools'});
  await researchTools.getByRole('button',{name:'Stock analysis',exact:true}).waitFor();
- assert.equal(await researchTools.getByRole('button',{name:'IPO discovery',exact:true}).count(),0);
+ assert.deepEqual(await researchTools.locator('button').allTextContents(),['Stock analysis']);
  for(const width of [1024,1440,1920]){
  await page.setViewportSize({width,height:1000});await page.locator('.main-nav').getByRole('button',{name:'Positions',exact:true}).click();
  const positions=page.getByRole('region',{name:'Open positions',exact:true});await positions.waitFor();
  const bounds=await page.locator('.desktop-positions-page').boundingBox(),nav=await page.locator('.main-nav').boundingBox();
  assert.ok(bounds.width>=width-1&&bounds.y>=nav.y+nav.height-2&&bounds.height>700,JSON.stringify({bounds,nav}));assert.equal(await page.locator('.main-nav .nav-active').count(),1);
  await page.keyboard.press('Escape');await positions.waitFor({state:'hidden'});
- assert.equal(await page.locator('.main-nav').getByRole('button',{name:'IPOs',exact:true}).count(),0);
+ assert.deepEqual(await page.locator('.main-nav button').allTextContents(),['Home','Charts','Holdings','Positions','Orders','Watchlist','Analysis','P&L']);
 
  }
  await page.setViewportSize({width:390,height:900});await page.waitForFunction(()=>!document.querySelector('.terminal-shell')?.dataset.desktopCleanup);
  const mobileNav=page.locator('.mobile-bottom-nav');
- assert.deepEqual(await mobileNav.locator('button').allTextContents(),['Home','Charts','Watchlist','News','Analysis','P&L']);
+ assert.deepEqual(await mobileNav.locator('button').allTextContents(),['Home','Charts','Watchlist','Analysis','P&L']);
  const layout=await mobileNav.evaluate(nav=>({width:nav.clientWidth,buttons:[...nav.querySelectorAll('button')].map(button=>button.getBoundingClientRect().width)}));
- assert.ok(layout.buttons.every(width=>Math.abs(width-layout.width/6)<1),'Six tabs fill the mobile navigation');
+ assert.ok(layout.buttons.every(width=>Math.abs(width-layout.width/5)<1),'Five tabs fill the mobile navigation');
  await mobileNav.getByRole('button',{name:'Fundamental Analysis',exact:true}).click();
- assert.equal(await mobileNav.evaluate(nav=>nav.style.getPropertyValue('--nav-index').trim()),'4');
+ assert.equal(await mobileNav.evaluate(nav=>nav.style.getPropertyValue('--nav-index').trim()),'3');
  await mobileNav.getByRole('button',{name:'P&L',exact:true}).click();
- assert.equal(await mobileNav.evaluate(nav=>nav.style.getPropertyValue('--nav-index').trim()),'5');
- await page.goto('http://127.0.0.1:3286/?screen=ipo');
- await page.locator('.notification-center-panel').waitFor();
- assert.equal(new URL(page.url()).searchParams.has('screen'),false);
- assert.equal(await page.locator('.terminal-shell').getAttribute('data-section'),'home');
+ assert.equal(await mobileNav.evaluate(nav=>nav.style.getPropertyValue('--nav-index').trim()),'4');
  assert.equal(await page.locator('.header-wallet-button').count(),1,'Mobile header is retained');
  assert.equal(await page.locator('.top-actions .api-button').count(),1,'Mobile broker control is retained');
- assert.deepEqual(errors,[]);console.log('PASS desktop positions and navigation, six mobile tabs, and legacy IPO notification links.');
+ assert.deepEqual(errors,[]);console.log('PASS desktop positions and navigation, five mobile tabs, and Home research shortcuts.');
  }finally{await browser.close();await vite.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

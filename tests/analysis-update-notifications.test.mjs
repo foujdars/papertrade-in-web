@@ -99,27 +99,36 @@ test('successful CSV save queues an update; push outage does not fail the saved 
 });
 
 const query = { where: () => query, orderBy: () => query, limit: () => query, startAfter: () => query, get: async () => ({ docs: [], size: 0 }) };
-db.collection = path => ({ ...query, doc: id => doc(`${path}/${id}`) });
+db.collection = path => {
+  if (path !== 'notificationOutbox') return { ...query, doc: id => doc(`${path}/${id}`) };
+  const outbox = { where: () => outbox, limit: () => outbox, doc: id => doc(`${path}/${id}`),
+    get: async () => ({ docs: [...state.records].filter(([key, value]) => key.startsWith(`${path}/`) && value.status === 'pending')
+      .map(([key, value]) => ({ ref: doc(key), data: () => structuredClone(value) })) }),
+  };
+  return outbox;
+};
 const dispatchStubs = {
-  'push-admin': `export const pushConfigured=()=>true;export const pushServices=async()=>({db:globalThis.__analysisNoticeTest.db,FieldPath:{documentId:()=> 'id'},FieldValue:{increment:v=>v}});export const sendPush=async()=>{};`,
-  'ipo-allotment-server': `export async function loadAllotments(){throw new Error('allotment feed offline');}`,
-  'ipo-route': `export async function GET(){throw new Error('IPO feed offline');}`,
+  'push-admin': `export const pushConfigured=()=>true;export const pushServices=async()=>({db:globalThis.__analysisNoticeTest.db,FieldPath:{documentId:()=> 'id'}});export const sendPush=async(notice,target)=>{globalThis.__analysisNoticeTest.sent.push({notice,target});};`,
   'volume-shocker-server': `export const deliverVolumeShockerAlerts=async()=>0;`,
   'analysis-update-server': `export const deliverAnalysisUpdates=async()=>{globalThis.__analysisNoticeTest.analysisRuns++;return 1;};`,
 };
 const dispatchBundle = await build({ entryPoints: ['app/api/notifications/dispatch/route.ts'], bundle: true, write: false, platform: 'node', format: 'esm', plugins: [{ name: 'dispatch-services', setup(b) {
-  b.onResolve({ filter: /push-admin|ipo-allotment-server|upstox\/ipos\/route|volume-shocker-server|analysis-update-server/ }, a => ({ path: a.path.includes('upstox/ipos') ? 'ipo-route' : a.path.split('/').at(-1), namespace: 'dispatch' }));
+  b.onResolve({ filter: /push-admin|volume-shocker-server|analysis-update-server/ }, a => ({ path: a.path.split('/').at(-1), namespace: 'dispatch' }));
   b.onLoad({ filter: /.*/, namespace: 'dispatch' }, a => ({ contents: dispatchStubs[a.path], loader: 'js' }));
 } }] });
 const dispatcher = await import(`data:text/javascript;base64,${Buffer.from(dispatchBundle.outputFiles[0].text).toString('base64')}`);
-test('IPO and allotment feed outages do not block Analysis processing or erase existing observations', async t => {
+test('dispatch expires retired events, delivers sessions and records an Analysis heartbeat', async t => {
   reset(); state.analysisRuns = 0;
-  state.records.set('notificationSystem/observations', { allotments: { existing: 'published' }, listed: { existing: true } });
+  const pending = notice => ({ status: 'pending', notice: { expiresAt: now + 60000, ...notice } });
+  state.records.set('notificationOutbox/retired', pending({ kind: 'ipo' }));
+  state.records.set('notificationOutbox/session', pending({ kind: 'session' }));
   const previous = process.env.NOTIFICATION_CRON_SECRET; process.env.NOTIFICATION_CRON_SECRET = 'x'.repeat(32);
   t.after(() => { if (previous === undefined) delete process.env.NOTIFICATION_CRON_SECRET; else process.env.NOTIFICATION_CRON_SECRET = previous; });
   t.mock.method(Date, 'now', () => now);
   const response = await dispatcher.GET(new Request('https://test.invalid/api/notifications/dispatch', { headers: { authorization: `Bearer ${process.env.NOTIFICATION_CRON_SECRET}` } }));
   assert.equal(response.status, 200); assert.equal(state.analysisRuns, 1);
-  assert.deepEqual(state.records.get('notificationSystem/observations'), { allotments: { existing: 'published' }, listed: { existing: true } });
-  assert.equal(state.records.get('notificationSystem/health').ipoFeedReady, false);
+  assert.equal(state.records.get('notificationSystem/health').ok, true);
+  assert.equal(state.records.get('notificationOutbox/retired').status, 'expired');
+  assert.equal(state.records.get('notificationOutbox/session').status, 'sent');
+  assert.deepEqual(state.sent.map(({ notice, target }) => [notice.kind, target.topic]), [['session', 'papertrade-sessions-v1']]);
 });

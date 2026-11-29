@@ -14,10 +14,10 @@ const css = (await Promise.all(files.map((file) => readFile(file, "utf8")))).joi
 for (const selector of [".market-directory-tabs", ".market-directory-row", ".home-market-chooser", ".home-wallet-card", ".home-wallet-amount", ".home-wallet-actions", ".home-global-balance", ".funds-wallet-switch"]) {
   assert.ok(css.includes(selector), `Production Home stylesheet is missing ${selector}`);
 }
-for (const selector of [".welcome-candle-screen", ".welcome-candle-loader", ".pnl-inline-fills", ".ipo-gmp-amount", ".replay-future-shade", ".replay-drag-marker", ".replay-start-popover"]) {
+for (const selector of [".welcome-candle-screen", ".welcome-candle-loader", ".pnl-inline-fills", ".replay-future-shade", ".replay-drag-marker", ".replay-start-popover"]) {
   assert.ok(css.includes(selector), `Production stylesheet is missing compact layout ${selector}`);
 }
-for (const selector of [".ipo-lifecycle-card", ".ipo-gmp-panel", ".ipo-date-pair", ".ipo-timeline", ".ipo-chance-list", ".ipo-detail-view", ".pnl-selection-toolbar.is-selecting"]) {
+for (const selector of [".pnl-selection-toolbar.is-selecting"]) {
   assert.ok(css.includes(selector), `Production stylesheet is missing ${selector}`);
 }
 for (const selector of [".coach-modal", ".coach-tabs", ".coach-header", ".coach-content", ".coach-trade-heading", ".coach-insight-cards", ".coach-candle-canvas", ".coach-limit-grid", ".coach-payoff", ".coach-launch-button", ".ticket-risk-sizing", ".ticket-risk-grid", ".plan-picker", ".plan-confidence"]) {

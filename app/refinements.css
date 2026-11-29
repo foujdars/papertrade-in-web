@@ -19,20 +19,6 @@
 .terminal-shell .pnl-inline-fills button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; padding: 3px 0; min-height: 30px; border: 0; background: none; text-align: left; color: var(--ink); font: inherit; font-size: 11px; }
 .terminal-shell .pnl-inline-fills small { font-size: 10px; color: var(--muted); }
 .terminal-shell .pnl-inline-fills strong { font-size: 11px; }
-.terminal-shell .ipo-lifecycle-card { border-radius: 20px; padding: 13px; }
-.terminal-shell .ipo-lifecycle-card .ipo-company-mark { border-radius: 50%; }
-.terminal-shell .ipo-gmp-panel { background: var(--soft); border: 1px solid var(--line); border-bottom: 0; border-radius: 13px 13px 0 0; padding: 11px; }
-.terminal-shell .ipo-gmp-panel > span { color: var(--muted); }
-.terminal-shell .ipo-gmp-amount { display: inline; font-size: 23px; font-weight: 800; color: var(--purple); }
-.terminal-shell .ipo-gmp-panel strong { border: 0; font-size: 29px; }
-.terminal-shell .ipo-card-facts { background: var(--soft); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 13px 13px; padding: 10px; margin-bottom: 8px; }
-.terminal-shell .ipo-card-facts small { display: flex; align-items: center; gap: 4px; }
-.terminal-shell .ipo-card-facts svg { color: var(--purple); flex-shrink: 0; }
-.terminal-shell .ipo-date-pair { background: none; border: 0; padding: 0; gap: 7px; }
-.terminal-shell .ipo-date-pair > span { background: var(--soft); border: 0; border-radius: 12px; padding: 7px; }
-.terminal-shell .ipo-date-pair small { display: flex; align-items: center; gap: 4px; }
-.terminal-shell .ipo-gmp-panel strong { padding-left: 0; }
-.terminal-shell .ipo-lifecycle-card .ipo-research-link { justify-content: center; gap: 8px; color: white; background: var(--studio-accent, #7437dc); border: 0; border-radius: 10px; min-height: 34px; }
 .replay-future-shade { position: absolute; top: 0; bottom: 28px; right: 0; background: color-mix(in srgb, var(--surface, white) 32%, transparent); pointer-events: none; z-index: 3; }
 .replay-start-marker.replay-drag-marker { width: 28px; margin-left: -14px; border: 0; background: transparent; padding: 0; pointer-events: auto; touch-action: none; cursor: ew-resize; z-index: 5; }
 .replay-drag-marker::before { content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; background: #8560dc; }

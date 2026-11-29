@@ -522,10 +522,6 @@ test("compact styling uses theme colours and preserves readable, scrollable cont
     return result;
   };
   assert.equal(declarations(".market-section-tabs button")["min-height"], "44px");
-  assert.equal(declarations(".ipo-gmp-pending")["font-size"], "11px");
-  assert.equal(declarations(".ipo-gmp-pending").color, "var(--muted)");
-  assert.match(style, /\.ipo-workspace \.ipo-filter-tabs { width: 100%; display: flex; overflow-x: auto/);
-  assert.match(await source("app/globals.css"), /\.ipo-card-list[^}]*grid-auto-rows: max-content/);
 });
 
 test("studio theme covers every workspace without replacing navigation or scroll geometry", async () => {
@@ -533,14 +529,11 @@ test("studio theme covers every workspace without replacing navigation or scroll
   const tree = postcss.parse(style);
   const layout = await source("app/layout.tsx");
   assert.ok(layout.indexOf('import "./studio-theme.css"') > layout.indexOf('import "./compact-workspaces.css"'));
-  for (const selector of [".home-workspace", ".trade-cockpit", ".fno-focus-workspace", ".market-discovery-panel", ".ipo-workspace", ".holdings-overview-card", ".pnl-calendar-card", ".notification-center-panel", ".more-menu-panel", ".auth-screen"]) {
+  for (const selector of [".home-workspace", ".trade-cockpit", ".fno-focus-workspace", ".market-discovery-panel", ".holdings-overview-card", ".pnl-calendar-card", ".notification-center-panel", ".more-menu-panel", ".auth-screen"]) {
     assert.ok(style.includes(selector), `Missing themed surface: ${selector}`);
   }
-  // This skin must not reintroduce collapsing IPO rows or override fixed overlays.
-  tree.walkDecls((decl) => assert.ok(!["position", "z-index", "overflow", "display", "inset"].includes(decl.prop) || decl.parent.selector === ".ipo-updated-caption", `${decl.prop} must stay in the layout styles`));
-  assert.match(style, /grid-auto-rows: max-content/);
-  assert.match(style, /flex-shrink: 0/);
-  assert.match(style, /\.ipo-facts b[^}]*white-space: normal/);
+  // Workspace geometry belongs in the layout styles.
+  tree.walkDecls((decl) => assert.ok(!["position", "z-index", "overflow", "display", "inset"].includes(decl.prop), `${decl.prop} must stay in the layout styles`));
   assert.doesNotMatch(style, /animation:|!important/);
 });
 

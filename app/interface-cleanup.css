@@ -65,13 +65,6 @@
   flex-direction: column;
   gap: 3px;
 }
-.terminal-shell .ipo-status-badge.closing-today {
-  color: #fff;
-  border-color: transparent;
-  background: linear-gradient(135deg, #ff6a3d, #ef3f65);
-  box-shadow: 0 5px 14px #ef476f38;
-  white-space: nowrap;
-}
 
 @media (max-width: 620px) {
   .terminal-shell .home-stock-preview-backdrop {

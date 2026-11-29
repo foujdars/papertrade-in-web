@@ -22,7 +22,7 @@ function App(){
    <div className="option-sheet-backdrop"><div className="option-chain-sheet"><b className="up">Up</b><b className="down">Down</b></div></div>
    <div className="home-market-card-v2"><b className="up">Rising index</b><b className="down">Falling index</b></div>
    <div className="india-flows"><b className="up">FII net</b><b className="down">DII net</b><svg width="60" height="30" className="india-flow-chart"><rect className="fii up" width="10" height="20"/><rect className="fii down" x="20" width="10" height="20"/><rect className="dii down" x="40" width="10" height="20"/></svg></div>
-   <b className="news-positive">Positive</b><b className="news-negative">Negative</b><b className="fa-badge review">Approved</b><b className="fa-badge rejected">Rejected</b>
+   <b className="fa-badge review">Approved</b><b className="fa-badge rejected">Rejected</b>
    <button className="chart-buy-button">Quick buy</button><button className="chart-sell-button">Quick sell</button><button className="advanced-buy">Buy quote</button><button className="advanced-sell">Sell quote</button>
    <div className="pnl-calendar-day profit">Profit</div><div className="pnl-calendar-day loss">Loss</div><div className="heat-3">Strong gain</div><div className="heat--3">Strong loss</div>
   </section>

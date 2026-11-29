@@ -1,5 +1,4 @@
-import { alertTime } from "./ipo-notification-content.ts";
-import { shadeChoice, type PushNotice } from "./notification-policy.ts";
+import { alertTime, shadeChoice, type PushNotice } from "./notification-policy.ts";
 
 export const EMA5_REVERSAL_FRAMES = { "5m": 300, "15m": 900 } as const;
 export type Ema5Frame = keyof typeof EMA5_REVERSAL_FRAMES;

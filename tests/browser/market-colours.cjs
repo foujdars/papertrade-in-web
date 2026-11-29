@@ -6,7 +6,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
  const rgb=hex=>`rgb(${[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')})`;
  const bars=Array.from({length:120},(_,i)=>({time:1791288000+i*300,open:105+Math.sin(i/9)*3,close:105+Math.sin(i/9)*3+(i%2?-1:1),high:110,low:100,volume:1000}));
  const bundle=await esbuild.build({entryPoints:['tests/browser/market-colours.fixture.jsx'],bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'mock-feed',setup(b){b.onResolve({filter:/upstox-live-feed$/},()=>({path:'feed',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export async function openUpstoxLiveFeed(){return ()=>{}}',loader:'js'}));}}]});
- const css=[...fs.readFileSync('app/layout.tsx','utf8').matchAll(/import "\.\/(.+\.css)"/g)].map(([,f])=>fs.readFileSync('app/'+f,'utf8')).concat(['components/news-workspace.css','components/fundamental-workspace.css','components/global-order-ticket.css'].map(f=>fs.readFileSync(f,'utf8'))).join('\n').replace(/@import[^;]+;/g,'');
+ const css=[...fs.readFileSync('app/layout.tsx','utf8').matchAll(/import "\.\/(.+\.css)"/g)].map(([,f])=>fs.readFileSync('app/'+f,'utf8')).concat(['components/fundamental-workspace.css','components/global-order-ticket.css'].map(f=>fs.readFileSync(f,'utf8'))).join('\n').replace(/@import[^;]+;/g,'');
  const end=Date.parse('2026-10-06T10:00:00Z'),pulse={ok:true,tape:[{t:end-3600000,advance:1000,decline:700},{t:end,advance:2241,decline:1027}],vix:{price:13.6,change:-1.18,changePercent:-7.98},pcr:{value:24/17,putOi:240000000,callOi:170000000,expiry:'2026-10-06',asOf:new Date(end).toISOString()}};
  const server=http.createServer((req,res)=>{
   if(req.url.startsWith('/api/')){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(req.url.startsWith('/api/market/india-pulse')?pulse:{ok:true,candles:bars,quotes:{}}));}
@@ -18,8 +18,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
   const launch={headless:true};if(process.env.CHROMIUM_PACKAGE){const pkg=require(process.env.CHROMIUM_PACKAGE),c=pkg.default||pkg;launch.executablePath=await c.executablePath();launch.args=c.args;}
   browser=await chromium.launch(launch);const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.qaSeries?.data().length===120);await page.getByRole('button',{name:'Intraday',exact:true}).click();await page.locator('.india-ad-chart').waitFor();
-  const gainText='.up,.positive,.buy-tag,.buy-active,.advanced-buy,.news-positive,.fa-badge.review,.pnl-calendar-day.profit';
-  const lossText='.down,.negative,.sell-tag,.sell-active,.advanced-sell,.news-negative,.fa-badge.rejected,.pnl-calendar-day.loss';
+  const gainText='.up,.positive,.buy-tag,.buy-active,.advanced-buy,.fa-badge.review,.pnl-calendar-day.profit';
+  const lossText='.down,.negative,.sell-tag,.sell-active,.advanced-sell,.fa-badge.rejected,.pnl-calendar-day.loss';
   const gainButtons='.chart-trade-buttons .buy,.fno-trade-actions>button.buy,.place-order.buy,.chart-buy-button,.chart-order-buttons .compact-buy';
   const lossButtons='.chart-trade-buttons .sell,.fno-trade-actions>button.sell,.place-order.sell,.chart-sell-button,.chart-order-buttons .compact-sell';
   for(const theme of ['light','neon']){
@@ -38,6 +38,6 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
     if(width===390&&process.env.MARKET_COLOURS_SCREENSHOT)await page.screenshot({path:process.env.MARKET_COLOURS_SCREENSHOT.replace('.png',`-${theme}.png`)});
    }
   }
-  assert.deepEqual(errors,[]);console.log('PASS: candle bodies/borders/wicks, chart lines/bars, gains/losses, news, research and all order-button variants match in both themes at 320–1280px.');
+  assert.deepEqual(errors,[]);console.log('PASS: candle bodies/borders/wicks, chart lines/bars, gains/losses, research and all order-button variants match in both themes at 320–1280px.');
  }finally{await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

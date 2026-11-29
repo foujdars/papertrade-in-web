@@ -109,7 +109,7 @@ export function HomeWorkspace({
   preferenceOwner?:string;favouriteSymbols?:string[];recentSymbols?:string[];onClearRecent?:()=>void;
   onOpenInstrument?: (instrument: import('@/lib/market').Instrument) => void;
   onOpenFutures?: (market: "india" | "global") => void;
-  onDesktopNavigate?: (section: 'news' | 'fundamentals' | 'watchlist') => void;
+  onDesktopNavigate?: (section: 'fundamentals' | 'watchlist') => void;
   realisedToday?:number;openChangeToday?:number|null;
   attention?:HomeAttention[];onAttention?:(item:HomeAttention)=>void;
   onOpenRealised?:()=>void;
@@ -476,7 +476,6 @@ export function HomeWorkspace({
           {desktop && activeMarket === 'india' && <EquityWatch onOpen={onOpenStock} focusIndex={sectorWatch} focusTick={sectorTick} />}
           {activeMarket === 'india' && onDesktopNavigate && <section className="desktop-home-tools home-section" aria-label="Research and tools"><header><b>Research & tools</b></header><div>
             <button onClick={() => onDesktopNavigate('fundamentals')}><Search size={17}/><span><b>Stock analysis</b></span><ChevronRight size={16}/></button>
-            <button onClick={() => onDesktopNavigate('news')}><Bell size={17}/><span><b>Market news</b></span><ChevronRight size={16}/></button>
           </div></section>}
         </div>}
         {activeMarket === "india" && desktopTab === "overview" && <div className="home-market-pair">

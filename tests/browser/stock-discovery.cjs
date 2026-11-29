@@ -30,7 +30,7 @@ const bars=i=>dates.map((time,n)=>{const close=100+n*(.15+i*.025);return {time,o
  for(const key of req.keys||[]) {const i=Math.max(0,keys.indexOf(key)),price=bars(i).at(-1).close;quotes[key]={instrumentKey:key,symbol:symbols[i],lastPrice:price,netChange:1,changePercent:1,open:price-1,high:price+1,low:price-2,previousClose:price-1,lastTradeAt:new Date(now).toISOString(),updatedAt:new Date(now).toISOString(),volume:200000};}
  return r.fulfill({json:{ok:true,quotes}});
  }
- return r.fulfill({json:{ok:true,quotes:{},candles:[],underlyings:[],instruments:[],ipos:[],articles:[],connected:true}});
+ return r.fulfill({json:{ok:true,quotes:{},candles:[],underlyings:[],instruments:[],articles:[],connected:true}});
  });
  for(let attempt=0;;attempt++){try{await page.goto(process.env.TEST_BASE_URL||'http://127.0.0.1:3236');break;}catch(e){if(attempt>59)throw e;await page.waitForTimeout(1000);}}
  await page.locator('.main-nav').waitFor({timeout:60000});

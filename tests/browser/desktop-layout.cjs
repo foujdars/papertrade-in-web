@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Optional browser runtime, as in news-dashboard.cjs. */
+/* eslint-disable @typescript-eslint/no-require-imports -- Optional browser runtime. */
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright');
 const path = require('node:path');
@@ -7,7 +7,7 @@ const path = require('node:path');
 const surfaces = {
   Home: '.home-workspace', Charts: '.workspace.section-trade',
   Holdings: '.holdings-modal', Orders: '.orders-modal',
-  Watchlist: '.workspace.section-watchlist', News: '.news-workspace',
+  Watchlist: '.workspace.section-watchlist',
   Analysis: '.fundamental-workspace', 'P&L': '.pnl-modal',
 };
 
@@ -17,7 +17,6 @@ const surfaces = {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    let revision = 0;
     const today = new Date().toISOString().slice(0, 10);
     await page.route('**/api/**', async route => {
       const url = new URL(route.request().url());
@@ -41,16 +40,6 @@ const surfaces = {
       }
       if (url.pathname === '/api/market/equity-watch') return route.fulfill({ json: { ok: true, rows: Array.from({ length: 20 }, (_,i) => ({ symbol: `EQ${i}`, name: 'Fixture', price: 120, change: i % 3 ? 1 : -1, volume: 10000 })) } });
       if (url.pathname === '/api/upstox/quotes') return route.fulfill({ json: { ok: true, quotes: Object.fromEntries([['NSE_INDEX|Nifty 50',22622.7],['NSE_INDEX|Nifty Bank',55316],['BSE_INDEX|SENSEX',72781.89]].map(([key,price]) => [key,{instrumentKey:key,lastPrice:price,previousClose:price+90,netChange:-90,changePercent:-.4,lastTradeAt:new Date().toISOString(),updatedAt:new Date().toISOString()}])) } });
-      if (url.pathname === '/api/market/news') {
-        const items = Array.from({ length: 40 }, (_, i) => ({
-          title: `RELIANCE business update ${i + 1}: quarterly results and market developments`,
-          url: `https://example.com/news/${i}`, source: 'Layout fixture',
-          publishedAt: new Date(Date.now() - i * 60000).toISOString(),
-          sentiment: ['Positive', 'Negative', 'Neutral'][i % 3], importance: i % 2 ? 3 : 1,
-        }));
-        if (revision) items.unshift(...[0, 1].map(i => ({ ...items[0], url: `https://example.com/new/${i}`, title: `Fresh headline ${i}`, publishedAt: new Date(Date.now() + 1000).toISOString() })));
-        return route.fulfill({ json: { items, updatedAt: new Date().toISOString(), checkedAt: new Date().toISOString(), unavailableSources: [], sourceCount: 4, stale: false } });
-      }
       return route.fulfill({ json: { ok: true, quotes: {}, candles: [], underlyings: [], instruments: [], connected: false } });
     });
     await page.goto(process.env.TEST_BASE_URL || 'http://127.0.0.1:4317');
@@ -125,24 +114,6 @@ const surfaces = {
       }
     }
 
-    await open('News');
-    await page.locator('.news-list article').first().waitFor();
-    await page.locator('.news-workspace').evaluate(el => el.scrollTop = 500);
-    await page.getByRole('button', { name: 'Positive', exact: true }).click();
-    assert.equal(await page.locator('.news-workspace').evaluate(el => el.scrollTop), 0, 'Filter resets the desktop news page');
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await page.locator('.news-workspace').evaluate(el => el.scrollTop = 500);
-    const anchor = await page.locator('.news-workspace').evaluate(el => {
-      const node = [...el.querySelector('.news-list').children].find(item => item.getBoundingClientRect().top >= el.getBoundingClientRect().top);
-      return { id: node.dataset.newsId, top: node.getBoundingClientRect().top };
-    });
-    revision = 1;
-    await page.getByRole('button', { name: 'Refresh news' }).click();
-    await page.waitForFunction(() => document.querySelectorAll('.news-list article').length === 42);
-    await page.waitForTimeout(100);
-    const afterTop = await page.locator(`article[data-news-id="${anchor.id}"]`).evaluate(el => el.getBoundingClientRect().top);
-    assert.ok(Math.abs(afterTop - anchor.top) < 8, 'Refreshing with new stories preserves desktop reading position');
-
     await open('Home');
     await page.getByRole('button', {name:'Indian markets',exact:true}).click();
     await page.locator('.desktop-stock-row').first().click();
@@ -182,6 +153,6 @@ const surfaces = {
     await page.locator('.main-nav').getByRole('button', { name: 'P&L', exact: true }).scrollIntoViewIfNeeded();
     assert.ok(await page.locator('.main-nav').getByRole('button', { name: 'P&L', exact: true }).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'Navigation remains reachable in a short window');
     assert.deepEqual(errors, []);
-    console.log('PASS: desktop tabs and one main scroll, terminal ticket/watchlist, workspace surfaces, news anchoring, unchanged mobile widths and short-window navigation.');
+    console.log('PASS: desktop tabs and one main scroll, terminal ticket/watchlist, workspace surfaces, unchanged mobile widths and short-window navigation.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

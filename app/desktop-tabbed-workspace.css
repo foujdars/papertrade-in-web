@@ -119,22 +119,9 @@
   .terminal-shell[data-platform="web"] .home-hub.home-studio .home-global-account { overflow: visible; }
 
   /* List/report screens each own their single main scroll region. */
-  .terminal-shell[data-platform="web"] :is(.news-workspace,.ipo-discovery-panel,.navigation-page-backdrop) { overflow-y: auto; padding: 24px 28px; background: var(--surface); }
-  .terminal-shell[data-platform="web"] .news-content { height: auto; min-height: 100%; grid-template-rows: 44px 40px 24px auto; }
-  .terminal-shell[data-platform="web"] :is(.news-header,.news-toolbar,.news-filters,.news-feed-status) { position: sticky; z-index: 5; align-self: start; background: var(--surface); }
-  .terminal-shell[data-platform="web"] :is(.news-header,.news-toolbar) { top: 0; min-height: 44px; }
-  .terminal-shell[data-platform="web"] .news-filters { top: 54px; min-height: 40px; }
-  .terminal-shell[data-platform="web"] .news-feed-status { top: 104px; min-height: 24px; }
-  .terminal-shell[data-platform="web"] .news-list { overflow: visible; height: auto; align-content: start; grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .terminal-shell[data-platform="web"] .news-list article { padding: 22px; border-radius: 12px; }
-  .terminal-shell[data-platform="web"] .news-list h2 { font-size: 15px; }
+  .terminal-shell[data-platform="web"] :is(.navigation-page-backdrop) { overflow-y: auto; padding: 24px 28px; background: var(--surface); }
   .terminal-shell[data-platform="web"] .navigation-page { height: auto; min-height: 100%; overflow: visible; padding: 0; border: 0; border-radius: 0; }
   .terminal-shell[data-platform="web"] .navigation-page .modal-head { top: 0; padding-block: 8px 16px; background: var(--surface); }
-  .terminal-shell[data-platform="web"] .ipo-workspace.ipo-studio { height: auto; min-height: 100%; overflow: visible; }
-  .terminal-shell[data-platform="web"] .ipo-studio > div:not([hidden]) { height: auto; min-height: 100%; display: flex; gap: 16px; }
-  .terminal-shell[data-platform="web"] .ipo-studio .ipo-card-list { overflow: visible; flex: none; grid-template-columns: repeat(auto-fill,minmax(min(310px,100%),1fr)); }
-  .terminal-shell[data-platform="web"] .ipo-studio .ipo-card-list > :is(.candle-loading,.ipo-empty) { min-height: calc(100dvh - 360px); }
-  .terminal-shell[data-platform="web"] .ipo-studio :is(.ipo-calendar,.ipo-detail-studio) { height: auto; min-height: 0; overflow: visible; }
   .terminal-shell[data-platform="web"] .workspace.section-watchlist { min-height: 0; overflow-y: auto; display: block; }
   .terminal-shell[data-platform="web"] .workspace.section-watchlist > .watchlist-panel { height: auto; overflow: visible; padding: 24px 28px; }
   .terminal-shell[data-platform="web"] .workspace.section-watchlist .instrument-list { display: block; height: auto; overflow: visible; border: 1px solid var(--line); border-radius: 12px; }
