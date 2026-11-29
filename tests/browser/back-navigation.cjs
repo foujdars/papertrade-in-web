@@ -27,7 +27,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
       await back();await screen('Watchlist');await page.waitForFunction(()=>document.querySelector('.qa-scroll').scrollTop===225);
       if(!native){await page.goForward();await screen('Chart A');await back();await screen('Watchlist');}
       await back();await screen('Home');
-      for(const name of ['News','Analysis','IPO','Bot','P&L']){await tab(name);await back();await screen('Home');}
+      for(const name of ['News','Analysis','Bot','P&L']){await tab(name);await back();await screen('Home');}
       // Back and Escape close only the latest popup, including a menu above a native dialog.
       for(const mode of ['back','escape']){
         await page.getByRole('button',{name:'Drawer',exact:true}).click();await page.getByRole('button',{name:'Dialog',exact:true}).click();

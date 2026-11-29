@@ -48,7 +48,7 @@ const walletKey = "papertrade-perpetual-wallet-v1:guest";
     }
     await page.locator(".mobile-bottom-nav").waitFor({ timeout: 60000 });
     console.log("Dashboard loaded");
-    assert.deepEqual(await page.locator(".mobile-bottom-nav button").allTextContents(), ["Home", "Charts", "Watchlist", "News", "IPO", "Analysis", "P&L"]);
+    assert.deepEqual(await page.locator(".mobile-bottom-nav button").allTextContents(), ["Home", "Charts", "Watchlist", "News", "Analysis", "P&L"]);
     await page.getByRole("button", { name: "More options", exact: true }).click();
     await page.getByRole("button", { name: "Bot", exact: true }).first().click();
     await page.getByRole("heading", { name: "Trading bot" }).waitFor();

@@ -1,7 +1,6 @@
 import { DEFAULT_PNL_SCOPE, validPnlDate, type PnlScope } from "./pnl-analytics.ts";
 export const PNL_SCOPE_KEY = "papertrade-pnl-scope-v1";
 export const PNL_BREAKDOWN_KEY = "papertrade-pnl-breakdown-v1";
-export const IPO_VIEW_KEY = "papertrade-ipo-view-v1";
 export function readPreference(key: string): unknown { try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; } }
 export function writePreference(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }
 export function normalizePnlScope(input: unknown): PnlScope {

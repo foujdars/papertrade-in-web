@@ -16,7 +16,7 @@ import type { NormalizedQuote } from "@/lib/upstox";
 import type { OpenHighRow, VolumeBreakoutRow } from "@/lib/volume-breakout";
 
 type ScannerId = "VOLUME" | "OPEN_HIGH" | NimbleStrategy;
-export type ScannerGroup = "TRADING" | "INVESTMENT" | "IPO";
+export type ScannerGroup = "TRADING" | "INVESTMENT";
 type ScannerRow = VolumeBreakoutRow | OpenHighRow | TechnicalScannerRow;
 type ScannerSnapshot = { rows: ScannerRow[]; scannedAt: string; error?: string };
 type ScanInstrument = Pick<Instrument, "symbol" | "name" | "instrumentKey">;

@@ -8,7 +8,7 @@ const surfaces = {
   Home: '.home-workspace', Charts: '.workspace.section-trade',
   Holdings: '.holdings-modal', Orders: '.orders-modal',
   Watchlist: '.workspace.section-watchlist', News: '.news-workspace',
-  IPOs: '.ipo-discovery-panel', Analysis: '.fundamental-workspace', 'P&L': '.pnl-modal',
+  Analysis: '.fundamental-workspace', 'P&L': '.pnl-modal',
 };
 
 (async () => {
@@ -17,17 +17,8 @@ const surfaces = {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    let revision = 0, holdIpos = true;
-    const waitingIpos = [];
+    let revision = 0;
     const today = new Date().toISOString().slice(0, 10);
-    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    const ipos = Array.from({ length: 18 }, (_, i) => ({
-      id: `layout-${i}`, symbol: `LAYOUT${i}`, name: `Layout example company ${i + 1} IPO`,
-      status: 'open', issueType: 'regular', isin: '', industry: 'Test fixture',
-      issueSizeCrore: 500, minimumPrice: 100, maximumPrice: 120,
-      biddingStartDate: today, biddingEndDate: tomorrow,
-      totalSubscription: 2, gmpAmount: null, gmpPercent: null, gmpUpdatedAt: '',
-    }));
     await page.route('**/api/**', async route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/api/upstox/candles') {
@@ -59,10 +50,6 @@ const surfaces = {
         }));
         if (revision) items.unshift(...[0, 1].map(i => ({ ...items[0], url: `https://example.com/new/${i}`, title: `Fresh headline ${i}`, publishedAt: new Date(Date.now() + 1000).toISOString() })));
         return route.fulfill({ json: { items, updatedAt: new Date().toISOString(), checkedAt: new Date().toISOString(), unavailableSources: [], sourceCount: 4, stale: false } });
-      }
-      if (url.pathname === '/api/upstox/ipos') {
-        if (holdIpos) await new Promise(resolve => waitingIpos.push(resolve));
-        return route.fulfill({ json: { ok: true, ipos, partial: false } }).catch(() => {});
       }
       return route.fulfill({ json: { ok: true, quotes: {}, candles: [], underlyings: [], instruments: [], connected: false } });
     });
@@ -134,36 +121,9 @@ const surfaces = {
           assert.ok(await page.locator('.workspace.section-trade .watchlist-panel').isVisible(), 'Chart watchlist opens without leaving the terminal');
           await page.getByRole('button', { name: 'Close chart watchlist' }).click();
         }
-        if (name === 'IPOs') {
-          const centered = await page.locator('.ipo-card-list').evaluate(el => {
-            const area = el.getBoundingClientRect(), loader = el.querySelector('.welcome-candle-loader').getBoundingClientRect();
-            return Math.abs(area.left + area.width / 2 - loader.left - loader.width / 2) < 10
-              && Math.abs(area.top + area.height / 2 - loader.top - loader.height / 2) < 50;
-          });
-          assert.ok(centered, 'IPO loading spans and centres within the content panel');
-        }
         if (size.width === 1440) await screenshot(name.replace(/[^a-z]/gi, ''));
       }
     }
-
-    holdIpos = false; waitingIpos.forEach(resolve => resolve());
-    await page.setViewportSize({ width: 1366, height: 768 });
-    await open('IPOs');
-    await page.locator('.ipo-compact-card').first().waitFor();
-    await page.locator('.ipo-compact-card').last().scrollIntoViewIfNeeded();
-    assert.ok(await page.locator('.ipo-compact-card').last().evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'Last IPO is reachable');
-    await page.locator('.ipo-compact-card').last().locator('h3 button').click();
-    await page.locator('.ipo-detail-studio').waitFor();
-    await page.locator('.ipo-timeline-disclosure summary').click();
-    await page.waitForTimeout(200);
-    assert.ok(await page.locator('.ipo-detail-studio').evaluate(el => el.querySelector('.ipo-timeline-disclosure').getBoundingClientRect().bottom <= el.querySelector('.ipo-registrar').getBoundingClientRect().top), 'Expanded timeline does not overlap the registrar panel');
-    await page.locator('.ipo-discovery-panel').evaluate(el => el.scrollTop = el.scrollHeight);
-    await page.locator('.ipo-detail-studio .ipo-registrar').scrollIntoViewIfNeeded();
-    assert.ok(await page.locator('.ipo-detail-studio .ipo-registrar').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'Expanded IPO details are reachable');
-    await screenshot('IPO-detail');
-    await page.getByRole('button', { name: 'Back to IPOs' }).click();
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await screenshot('IPOs-populated');
 
     await open('News');
     await page.locator('.news-list article').first().waitFor();
@@ -222,6 +182,6 @@ const surfaces = {
     await page.locator('.main-nav').getByRole('button', { name: 'P&L', exact: true }).scrollIntoViewIfNeeded();
     assert.ok(await page.locator('.main-nav').getByRole('button', { name: 'P&L', exact: true }).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), 'Navigation remains reachable in a short window');
     assert.deepEqual(errors, []);
-    console.log('PASS: desktop tabs and one main scroll, terminal ticket/watchlist, 36 surfaces, IPO loading/details, news anchoring, unchanged mobile widths and short-window navigation.');
+    console.log('PASS: desktop tabs and one main scroll, terminal ticket/watchlist, workspace surfaces, news anchoring, unchanged mobile widths and short-window navigation.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

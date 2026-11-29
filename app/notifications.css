@@ -14,3 +14,7 @@
 .notification-settings input[role="switch"]:checked::before { transform:translateX(14px); }
 .notification-settings input[role="switch"]:focus-visible { outline:2px solid var(--purple); outline-offset:3px; }
 @media (prefers-reduced-motion: reduce) { .notification-settings input[role="switch"],.notification-settings input[role="switch"]::before { transition:none; } }
+
+.notification-result-link { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--purple) 27%, var(--line)); border-radius: 10px; color: var(--purple); background: color-mix(in srgb, var(--purple) 7%, var(--panel)); text-decoration: none; font-size: 12px; font-weight: 750; }
+.notification-result-link:hover { background: color-mix(in srgb, var(--purple) 14%, var(--panel)); }
+.notification-result-link { margin-top: 10px; }

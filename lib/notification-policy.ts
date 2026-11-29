@@ -60,7 +60,7 @@ export function ipoDigest(ipos: IpoSummary[], now: number): PushNotice | null {
   const title = count === 1 ? ipoEventTitle(rows[0].name, event)
     : `IPO: ${count} ${slot === "closing" ? "issues close today" : "bidding updates"}`;
   const body = (rows.some(ipo => ipo.biddingEndDate === day) ? "⏰ Last day to apply. Check the deadline before you decide.\n" : "📊 Your IPO watch has fresh updates.\n") + rows.slice(0, 3).map(ipo => ipoBiddingContext(ipo, now)).join("\n")
-    + (count > 3 ? `\n${count - 3} more issues. Open IPOs for the full list.` : "\nOpen IPOs to view issue details.");
+    + (count > 3 ? `\n${count - 3} more issues.` : "");
   return { id: `ipo-${slot}-${day}`, kind: "ipo", title, body, url: "/?screen=ipo", expiresAt: now + 30 * 60000, silent: false };
 }
 export function allotmentNotice(items: IpoAllotment[], now: number): PushNotice | null {
@@ -68,7 +68,7 @@ export function allotmentNotice(items: IpoAllotment[], now: number): PushNotice 
   if (!published.length) return null;
   const first = published[0];
   const title = published.length === 1 ? ipoEventTitle(first.name, "allotment published") : `IPO: ${published.length} allotments published`;
-  const body = "📬 The wait for these results is over 🙂\n" + published.slice(0, 3).map(allotmentContext).join("\n") + (published.length > 3 ? `\n${published.length - 3} more results. Open IPOs for the full list.` : "");
+  const body = "📬 The wait for these results is over 🙂\n" + published.slice(0, 3).map(allotmentContext).join("\n") + (published.length > 3 ? `\n${published.length - 3} more results.` : "");
   return { id: `allotment-${published.map(item => item.id).sort().join("-")}`, kind: "allotment", title, body, url: published.length === 1 ? `/ipo-allotment/${first.registrar}` : "/?screen=ipo", expiresAt: now + 6 * 3600000, silent: quietTime(now) };
 }
 export function listingNotice(items: IpoSummary[], now: number): PushNotice | null {
@@ -77,7 +77,7 @@ export function listingNotice(items: IpoSummary[], now: number): PushNotice | nu
   if (!listings.length) return null;
   return { id: `listing-${listings.map(ipo => ipo.id).sort().join("-")}`, kind: "ipo",
     title: listings.length === 1 ? ipoEventTitle(listings[0].name, "listed today") : `IPO: ${listings.length} issues listed today`,
-    body: listings.slice(0, 3).map(listingContext).join("\n") + (listings.length > 3 ? `\n${listings.length - 3} more listings.` : "") + "\nOpen IPOs for listing details.",
+    body: listings.slice(0, 3).map(listingContext).join("\n") + (listings.length > 3 ? `\n${listings.length - 3} more listings.` : ""),
     url: "/?screen=ipo", expiresAt: now + 2 * 3600000, silent: true };
 }
 export function reviewNotice(count: number, date: string, now: number): PushNotice | null {

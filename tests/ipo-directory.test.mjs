@@ -135,17 +135,6 @@ test("missing logo leaves the verified research link intact", async (t) => {
   assert.equal(result.entries[0].logoUrl, undefined);
 });
 
-test("Markets and IPO have mutually exclusive top-level screens", async () => {
-  const dashboard = await readFile(new URL("../components/TradingDashboard.tsx", import.meta.url), "utf8");
-  const markets = await readFile(new URL("../components/MarketsWorkspace.tsx", import.meta.url), "utf8");
-  assert.match(dashboard, /marketsOpen && marketsInitialGroup === "IPO"/);
-  assert.match(dashboard, /marketsOpen && marketsInitialGroup !== "IPO"/);
-  assert.match(dashboard, /key={marketsInitialGroup}/);
-  assert.match(dashboard, /lastScannerGroupRef\.current/);
-  assert.doesNotMatch(markets, /IpoWorkspace|useState<ScannerGroup>/);
-  assert.match(markets, /saved\.scannerGroup === group/);
-});
-
 test("home omits the redundant activity feed while paper-order charts remain exact", async () => {
   const home = await readFile(new URL("../components/HomeWorkspace.tsx", import.meta.url), "utf8");
   const dashboard = await readFile(new URL("../components/TradingDashboard.tsx", import.meta.url), "utf8");
