@@ -18,18 +18,40 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
   const book=page.getByRole('region',{name:'Trading activity'});
   assert.equal(await book.getByRole('button',{name:'3 Open positions'}).getAttribute('aria-pressed'),'true');
   assert.deepEqual(await book.locator('tbody th b').allTextContents(), ['RELIANCE','BTCUSD','C-BTC-84000-170127']);
+  const summary=book.getByRole('group',{name:'Current open P&L'});
+  const rowMarks=book.locator('tbody td:last-child strong');
+  await summary.getByText('+₹185.00',{exact:true}).waitFor();
+  assert.deepEqual(await rowMarks.allTextContents(),['+₹100.00','+$2.00','-$1.00']);
+  assert.deepEqual(await book.locator('tbody td:last-child small').allTextContents(),['Avg. ₹1,500.00','Avg. $85,000.00','Avg. $101.00']);
+  await page.evaluate(()=>window.qaPortfolio(p=>({...p,openMarks:p.openMarks.map(m=>m.symbol==='BTCUSD'?{...m,value:-2}:m)})));
+  await summary.getByText('-₹155.00',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Hide balances on Home'}).click();
+  assert.equal(await summary.locator('strong').textContent(),'••••');
+  assert.deepEqual(await rowMarks.allTextContents(),['••••','••••','••••']);
+  assert.equal(await book.locator('.positive,.negative').count(),0);
+  await page.getByRole('button',{name:'Show balances on Home'}).click();
+  await page.evaluate(()=>window.qaPortfolio(p=>({...p,openMarks:p.openMarks.map(m=>m.asset==='stocks'?{...m,value:null}:m)})));
+  await summary.getByText('Awaiting quotes',{exact:true}).waitFor();
+  assert.equal(await summary.locator('small').last().textContent(),'2 of 3 priced');
+  assert.deepEqual(await rowMarks.allTextContents(),['Awaiting quote','-$2.00','-$1.00']);
+  await page.evaluate(()=>window.qaPortfolio(p=>({...p,indiaReady:false})));
+  await summary.getByText('—',{exact:true}).waitFor();
+  await page.evaluate(()=>window.qaPortfolio(p=>({...p,indiaReady:true,openMarks:p.openMarks.map(m=>m.asset==='stocks'?{...m,value:100}:m)})));
+  await summary.getByText('-₹155.00',{exact:true}).waitFor();
   for(const theme of ['light','neon']){
     if(theme === 'neon') await page.getByRole('button',{name:'Theme',exact:true}).click();
     for(const width of [320,390,768,1280]){
       await page.setViewportSize({width,height:844});
       const wallet = page.getByRole('region',{name:'Paper wallets'});
       assert.ok(await wallet.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && [...el.querySelectorAll('.home-activity-wallet b')].every(b => b.scrollWidth <= b.clientWidth + 1)), `Wallet values fit at ${width}px in ${theme}`);
+      assert.ok(await book.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`Open P&L fits at ${width}px in ${theme}`);
       if(width===390) await page.screenshot({path:`outputs/home-portfolio-${theme}.png`});
     }
   }
   await page.getByRole('button',{name:'Theme',exact:true}).click();
   await page.setViewportSize({width:390,height:844});
   await book.getByRole('button',{name:'2 Closed trades'}).click();
+  assert.equal(await summary.locator('strong').textContent(),'-₹155.00');
   assert.deepEqual(await book.locator('tbody th b').allTextContents(), ['XAUTUSD','INFY']);
   assert.deepEqual(await book.locator('tbody tr td:last-child').allTextContents(), ['$8.50','-₹125.00']);
   await page.getByRole('button',{name:'Hide balances on Home'}).click();
@@ -44,6 +66,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
   }
   await book.getByRole('button',{name:'View P&L'}).click();
   assert.equal(await page.evaluate(()=>window.qaAllPnl),true);
+  await page.evaluate(()=>window.qaPortfolio(p=>({...p,positions:[],openMarks:[],global:{...p.global,positions:[],optionPositions:[]}})));
+  await summary.getByText('₹0.00',{exact:true}).waitFor();
+  assert.equal(await summary.locator('.positive,.negative').count(),0);
   assert.equal(await page.locator('.india-breadth-card,.home-sector-heat,.home-derivatives,.home-deal-slot').count(),0);
   for(const width of [320,390,768,1280]){
     await page.setViewportSize({width,height:900});

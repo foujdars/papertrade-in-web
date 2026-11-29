@@ -2054,7 +2054,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const showPnlHistory = pnlOpen && (pnlHistoryOnly || pnlTab === "trades") &&
     pnlHistoryReady(pnlScope.asset, paperDataReady, Boolean(globalTrading.account)) && pnlBounds(pnlScope, pnlNow).valid;
   const pnlOpenMarks = useMemo<OpenPnlMark[]>(() => {
-    if (!pnlOpen) return [];
+    if (!pnlOpen && !homeOpen) return [];
     const marks = openPositions.map((pos): OpenPnlMark => {
       const instrument = tradingUniverse.find(item => item.symbol === pos.symbol);
       const order = orders.find(item => item.symbol === pos.symbol && (item.product ?? "INTRADAY") === pos.product);
@@ -2072,7 +2072,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       marks.push({symbol: pos.symbol, asset: "global", product: pnlDay(pos.openedAt) === pnlToday ? "INTRADAY" : "DELIVERY", value: freshOptionQuote(quote, globalTrading.clock) ? optionPnl(pos, quote.mark) : null});
     }
     return marks;
-  }, [pnlOpen, openPositions, orders, tradingUniverse, globalTrading.account, globalTrading.snapshots, globalTrading.optionSnapshots, globalTrading.clock, pnlToday]);
+  }, [pnlOpen, homeOpen, openPositions, orders, tradingUniverse, globalTrading.account, globalTrading.snapshots, globalTrading.optionSnapshots, globalTrading.clock, pnlToday]);
   const globalPnlTrades = useMemo(() => globalClosedTrades(globalTrading.account), [globalTrading.account]);
   const pnlCalendarTrades = useMemo(() => filterPnlTrades([...closedTrades, ...globalPnlTrades], orders, { ...pnlScope, day: null }, pnlNow).sort((a, b) => b.closedAt - a.closedAt || a.id.localeCompare(b.id)), [closedTrades, globalPnlTrades, orders, pnlNow, pnlScope]);
   const pnlScopedTrades = useMemo(() => selectedPnlDateKey ? pnlCalendarTrades.filter(trade => pnlDay(trade.closedAt) === selectedPnlDateKey) : pnlCalendarTrades, [pnlCalendarTrades, selectedPnlDateKey]);
@@ -3458,7 +3458,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           const hasChange=available&&quote.changeAvailable!==false&&Number.isFinite(quote.previousClose)&&quote.previousClose>0;
           return { symbol: item.symbol, label: item.label, price: available?quote.lastPrice:null, points: hasChange&&Number.isFinite(quote.netChange)?quote.netChange:null, changePercent: hasChange&&Number.isFinite(quote.changePercent)?quote.changePercent:null, live: isFresh && marketStatus.isOpen && feedStatus.mode === "live", asOf };
         })}
-        activity={{ indiaReady: paperDataReady, positions: openPositions, priceTasks, closed: closedTrades, global: globalTrading.account, globalClosed: globalPnlTrades }}
+        activity={{ indiaReady: paperDataReady, positions: openPositions, openMarks: pnlOpenMarks, priceTasks, closed: closedTrades, global: globalTrading.account, globalClosed: globalPnlTrades }}
         balance={balance}
         indiaFundsInUse={openPositions.reduce((sum, position) => sum + paperOrderCapitalValue(tradingUniverse.find(item => item.symbol === position.symbol)?.assetType, position.product, position.quantity, position.averagePrice), 0)}
         globalClosedCount={globalPnlTrades.length}

@@ -6,11 +6,14 @@ import { formatInr } from "@/lib/market";
 import { formatUsd } from "@/lib/global-order-engine";
 import type { PerpAccount } from "@/lib/global-markets";
 import type { PaperPosition } from "@/lib/paper-trading";
+import { pnlOutcome } from "@/lib/pnl-analytics";
+import { openPnlSummary, PNL_REPORTING_USD_INR, type OpenPnlMark } from "@/lib/pnl-reporting";
 import type { PriceTask } from "@/lib/price-actions";
 import type { ClosedPaperTrade } from "@/lib/trade-analytics";
 
 export type HomeActivityData = {
   indiaReady: boolean;
+  openMarks: OpenPnlMark[];
   positions: (Pick<PaperPosition, "symbol" | "side" | "quantity" | "averagePrice"> & { product: "INTRADAY" | "DELIVERY" })[];
   priceTasks: PriceTask[];
   closed: ClosedPaperTrade[];
@@ -19,7 +22,7 @@ export type HomeActivityData = {
 };
 
 const views = [
-  { id: "open", label: "Open positions", valueLabel: "Avg. entry", empty: "No open positions", icon: BriefcaseBusiness },
+  { id: "open", label: "Open positions", valueLabel: "Open P&L", empty: "No open positions", icon: BriefcaseBusiness },
   { id: "closed", label: "Closed trades", valueLabel: "Net P&L", empty: "No closed trades yet", icon: CheckCheck },
   { id: "pending", label: "Pending orders", valueLabel: "Order type", empty: "No pending orders", icon: Clock3 },
 ] as const;
@@ -29,6 +32,16 @@ const dateLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "sho
 const sideLabel = (side: string) => side.charAt(0).toUpperCase() + side.slice(1).toLowerCase();
 const money = (value: number, currency: Currency) => currency === "INR" ? formatInr(value) : formatUsd(value);
 
+function OpenPnlValue({ value, currency, hidden, unavailable = "Awaiting quote" }: {
+  value: number | null; currency: Currency; hidden: boolean; unavailable?: string;
+}) {
+  if (hidden) return <strong>••••</strong>;
+  if (value === null || !Number.isFinite(value)) return <strong className="home-pnl-unavailable">{unavailable}</strong>;
+  const outcome = pnlOutcome(value);
+  if (outcome === "breakeven") return <strong>{money(0, currency)}</strong>;
+  return <strong className={outcome === "profit" ? "positive" : "negative"}>{outcome === "profit" ? "+" : ""}{money(value, currency)}</strong>;
+}
+
 export function HomeActivity({ data, balance, globalAvailable, globalError, privateBalances, preferencesReady, onPrivacy, onAddCash, onOpenPnl }: {
   data: HomeActivityData; balance: number; globalAvailable: number | null; globalError: string;
   privateBalances: boolean; preferencesReady: boolean;
@@ -37,8 +50,13 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
   const [selection, setSelection] = useState<(typeof views)[number]>(views[0]);
   const view = selection.id;
   const [limit, setLimit] = useState(5);
-  const { global, positions, closed, globalClosed, priceTasks, indiaReady } = data;
+  const { global, positions, closed, globalClosed, priceTasks, indiaReady, openMarks } = data;
   const complete = indiaReady && global !== null;
+  const { total, priced } = openPnlSummary(openMarks, { asset: "all", product: "all" });
+  const marksByPosition = useMemo(() => new Map(openMarks.map(mark => [
+    mark.asset === "global" ? `global:${mark.symbol}` : `in:${mark.symbol}:${mark.product}`,
+    mark.value,
+  ])), [openMarks]);
   const pending = useMemo(() => priceTasks.filter(task => task.kind === "order" && task.status === "pending"), [priceTasks]);
   const counts = {
     open: positions.length + (global?.positions.length ?? 0) + (global?.optionPositions?.length ?? 0),
@@ -92,6 +110,13 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
   return <div className="home-activity">
     <section className="home-activity-book" aria-label="Trading activity">
       <header><h2><Activity size={18} aria-hidden="true"/>Trading activity</h2><button type="button" onClick={onOpenPnl}>View P&amp;L <ArrowUpRight size={15}/></button></header>
+      <div className="home-open-pnl" role="group" aria-label="Current open P&L">
+        <div><b>Current open P&amp;L</b><small>Before fees{openMarks.some(mark => mark.asset === "global") && ` · Fixed $1 = ₹${PNL_REPORTING_USD_INR}`}</small></div>
+        <div className="home-open-pnl-result">
+          <OpenPnlValue value={complete ? total : null} currency="INR" hidden={privateBalances} unavailable={complete ? "Awaiting quotes" : "—"}/>
+          {complete && total === null && !privateBalances && <small>{priced} of {counts.open} priced</small>}
+        </div>
+      </div>
       <div className="home-activity-switch" role="group" aria-label="Activity to display">
         {views.map(item => <button type="button" key={item.id} data-view={item.id} aria-pressed={view === item.id} onClick={() => { setSelection(item); setLimit(5); }}>
           <item.icon size={17} aria-hidden="true"/>
@@ -101,7 +126,7 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
       </div>
       {!complete && <p className="home-activity-status" role="status">{!global && globalError ? "Global wallet unavailable." : "Loading trading accounts…"}</p>}
       {rows.length > 0 ? <>
-        <table className="home-activity-table" aria-label={selection.label}>
+        <table className="home-activity-table" data-view={view} aria-label={selection.label}>
           <thead><tr><th scope="col">Instrument</th><th scope="col">Qty</th><th scope="col">{selection.valueLabel}</th></tr></thead>
           <tbody>{rows.slice(0, limit).map(row => <tr key={row.id}>
             <th scope="row"><b>{row.symbol}</b><small className="home-instrument-detail">
@@ -109,7 +134,10 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
               <span>{row.detail}</span>
             </small></th>
             <td>{row.quantity.toLocaleString("en-IN")}<small>{row.currency === "USD" ? "contracts" : "units"}</small></td>
-            <td className={view === "closed" && !privateBalances && typeof row.value === "number" && row.value !== 0 ? (row.value < 0 ? "negative" : "positive") : undefined}>{typeof row.value === "string" ? row.value : formatValue(row.value, row.currency)}</td>
+            {view === "open" && typeof row.value === "number" ? <td>
+              <OpenPnlValue value={marksByPosition.get(row.id) ?? null} currency={row.currency} hidden={privateBalances}/>
+              <small>Avg. {formatValue(row.value, row.currency)}</small>
+            </td> : <td className={view === "closed" && !privateBalances && typeof row.value === "number" && row.value !== 0 ? (row.value < 0 ? "negative" : "positive") : undefined}>{typeof row.value === "string" ? row.value : formatValue(row.value, row.currency)}</td>}
           </tr>)}</tbody>
         </table>
         {counts[view] > limit && <button className="home-activity-more" type="button" onClick={() => setLimit(limit + 10)}>Show more ({counts[view] - limit})</button>}
