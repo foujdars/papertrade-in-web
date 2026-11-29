@@ -174,7 +174,7 @@ export function PriceActions({ request, onClose, onFill, onValidate, marketOpen,
   const matchingEvents = tab === "log" ? technical.events.filter(e => (!homeFocus||e.id===homeFocus)&&familyVisible(e.description.startsWith("Price ")) && `${e.instrument.symbol} ${e.description} ${e.timeframe} ${e.detail}`.toLowerCase().includes(query)) : [];
   const activeCount = tasks.filter(t => t.status === "pending").length + technical.rules.filter(r => r.status === "active").length + globalActiveCount;
   const technicalForm = editingTechnical || (request && mode === "technical");
-  const globalTechnical = Boolean(request && mode === "technical" && ['BTCUSD', 'ETHUSD', 'XAUTUSD'].includes(request.instrument.symbol) && request.instrument.instrumentKey === `DELTA|${request.instrument.symbol}`);
+  const globalTechnical = Boolean(request && mode === "technical" && ['BTCUSD', 'ETHUSD'].includes(request.instrument.symbol) && request.instrument.instrumentKey === `DELTA|${request.instrument.symbol}`);
   function openTechnicalChart(instrument: Instrument, frame: string) { setManage(false); setEditingTechnical(undefined); onClose(); onOpenTechnical?.(instrument, frame); }
   const matching = tasks.filter(t => (!homeFocus||t.id===homeFocus)&&(tab === "list" ? t.status === "pending" : t.status !== "pending") && (filter === "all" || t.kind === filter) && `${t.instrument.symbol} ${t.instrument.name} ${t.price} ${money(t.price)} ${t.condition} ${t.status} ${t.message ?? ""}`.toLowerCase().includes(search.toLowerCase().trim())).sort((a, b) => (b.completedAt ?? b.createdAt) - (a.completedAt ?? a.createdAt));
   return <>

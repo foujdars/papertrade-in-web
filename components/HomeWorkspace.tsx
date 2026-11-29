@@ -1,6 +1,6 @@
 "use client";
 import type { HomeAttention } from '@/lib/home-attention';
-import { Bell, AlertCircle, Eye, EyeOff, Clock3, Globe2, Landmark } from 'lucide-react';
+import { Bell, AlertCircle, Eye, EyeOff, Clock3, Bitcoin, Landmark } from 'lucide-react';
 import { isGlobalInstrumentKey } from '@/lib/global-markets';
 import { compareMarketInstruments } from '@/lib/market-directory';
 import { MarketDirectory } from './MarketDirectory';
@@ -163,7 +163,7 @@ export function HomeWorkspace({
   const [now, setNow] = useState(() => Date.now());
   const [shelf, setShelf] = useState<SearchShelfId>("all");
   const [popular, setPopular] = useState<PopularLists>(FALLBACK_POPULAR);
-  const [boards, setBoards] = useState<{ in: SearchBoard; us: SearchBoard; crypto: SearchBoard } | null>(null);
+  const [boards, setBoards] = useState<{ in: SearchBoard; crypto: SearchBoard } | null>(null);
   const [previewFailed,setPreviewFailed]=useState(false);
   const [listQuotes, setListQuotes] = useState<Record<string, { price: number; change: number|null; volume: number; quoteAt:string }>>({});
   const sheetInput = useRef<HTMLInputElement>(null);
@@ -204,8 +204,8 @@ export function HomeWorkspace({
     fetch("/api/market/search-popular", { signal: controller.signal, cache: "no-store" })
       .then(response => response.json())
       .then(body => {
-        if (!body?.ok || !Array.isArray(body.in) || !Array.isArray(body.us) || !Array.isArray(body.crypto)) return;
-        setPopular({ in: body.in, us: body.us, crypto: body.crypto, sources: { in: String(body.sources?.in ?? "fallback"), us: String(body.sources?.us ?? "fallback"), crypto: String(body.sources?.crypto ?? "fallback") } });
+        if (!body?.ok || !Array.isArray(body.in) || !Array.isArray(body.crypto)) return;
+        setPopular({ in: body.in, crypto: body.crypto, sources: { in: String(body.sources?.in ?? "fallback"), crypto: String(body.sources?.crypto ?? "fallback") } });
       })
       .catch(() => undefined);
     return () => { document.body.style.overflow = previous; controller.abort(); };
@@ -216,8 +216,8 @@ export function HomeWorkspace({
       const response=await fetch('/api/market/search-movers',{signal,cache:'no-store'});
       const body=await response.json();
       if(signal.aborted)return;
-      if(!response.ok||!body?.ok||!body.in||!body.us||!body.crypto)return;
-      setBoards({in:body.in,us:body.us,crypto:body.crypto});
+      if(!response.ok||!body?.ok||!body.in||!body.crypto)return;
+      setBoards({in:body.in,crypto:body.crypto});
     },15_000);
   },[searchFocused]);
   const updatePreferences = (next: HomePreferences) => {
@@ -268,7 +268,7 @@ export function HomeWorkspace({
     return () => window.removeEventListener("papertrade:home-back", onBack);
   }, [preferences]);
   const inrPrice = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
-  const boardKey = shelf === "crypto" ? "crypto" : shelf === "us" || (shelf === "all" && activeMarket === "global") ? "us" : "in";
+  const boardKey = shelf === "crypto" || (shelf === "all" && activeMarket === "global") ? "crypto" : "in";
   const boardShelf: SearchShelfId = boardKey === "in" ? "in" : boardKey;
   const listMoney = (value: number) => {
     if (!(value > 0)) return "—";
@@ -352,7 +352,7 @@ export function HomeWorkspace({
         <header className="home-desk-header">
           <div className="home-desk-heading">
             {preferencesReady && <span className="home-desk-date">{homeDate.format(now)} · IST</span>}
-            <div className="home-futures-heading"><h1>{activeMarket === 'all' ? 'Portfolio overview' : activeMarket === 'india' ? 'Indian markets' : 'Global markets'}</h1>
+            <div className="home-futures-heading"><h1>{activeMarket === 'all' ? 'Portfolio overview' : activeMarket === 'india' ? 'Indian markets' : 'Crypto'}</h1>
               {activeMarket !== "all" && onOpenFutures && <button type="button" onClick={() => onOpenFutures(activeMarket)}>Trade futures<ChevronRight size={14}/></button>}</div>
           </div>
           <div className="home-desk-markets" role="group" aria-label="Home markets">
@@ -363,13 +363,13 @@ export function HomeWorkspace({
               <Landmark size={17} aria-hidden="true" /> Indian markets
             </button>
             <button type="button" aria-pressed={activeMarket === 'global'} onClick={() => chooseMarket('global')}>
-              <Globe2 size={17} aria-hidden="true" /> Global markets
+              <Bitcoin size={17} aria-hidden="true" /> Crypto
             </button>
           </div>
           <div className="home-desk-search">
             <div className="home-global-search" onBlur={event => { const next = event.relatedTarget as Node | null; if (next && (event.currentTarget.contains(next) || sheetRef.current?.contains(next))) return; if (sheetRef.current) return; setSearchFocused(false); setSearch(""); }} onKeyDown={event => { if (event.key === "Escape") closeSearch(); }}>
               <Search size={18} />
-              <input value={search} onFocus={() => { setSearchFocused(true); setShelf(activeMarket === "india" ? "in" : "all"); }} onChange={(event) => { setSearchFocused(true); setSearch(event.target.value); }} placeholder={activeMarket === 'all' ? 'Search across markets…' : activeMarket === 'global' ? 'Search US, crypto, commodities…' : 'Search stocks, indices or MCX…'} aria-label={activeMarket === 'all' ? 'Search across markets' : activeMarket === 'global' ? 'Search global markets' : 'Search Indian markets'} autoComplete="off" />
+              <input value={search} onFocus={() => { setSearchFocused(true); setShelf(activeMarket === "india" ? "in" : activeMarket === "global" ? "crypto" : "all"); }} onChange={(event) => { setSearchFocused(true); setSearch(event.target.value); }} placeholder={activeMarket === 'all' ? 'Search across markets…' : activeMarket === 'global' ? 'Search crypto…' : 'Search stocks, indices or MCX…'} aria-label={activeMarket === 'all' ? 'Search across markets' : activeMarket === 'global' ? 'Search crypto' : 'Search Indian markets'} autoComplete="off" />
               {search && !searchFocused && <button onClick={() => setSearch("")} aria-label="Clear search"><X size={15} /></button>}
               <button type="button" className="home-search-watchlists" onClick={onOpenWatchlist} aria-label="Open your watchlists"><Layers3 size={19} aria-hidden="true" /></button>
               {searchFocused && typeof document !== "undefined" && createPortal(
@@ -385,7 +385,7 @@ export function HomeWorkspace({
                       <button type="button" aria-label="Close search" onClick={closeSearch}><X size={20} /></button>
                     </header>
                     <div className="home-search-tabs" role="tablist" aria-label="Market">
-                      {([["all", "All"], ["in", "IN"], ["mcx", "MCX"], ["us", "US"], ["crypto", "Crypto"]] as const).map(([id, label]) => <button type="button" key={id} role="tab" aria-selected={shelf === id} onClick={() => setShelf(id)}>{label}</button>)}
+                      {([["all", "All"], ["in", "IN"], ["mcx", "MCX"], ["crypto", "Crypto"]] as const).map(([id, label]) => <button type="button" key={id} role="tab" aria-selected={shelf === id} onClick={() => setShelf(id)}>{label}</button>)}
                     </div>
                     <div className="home-search-sheet-list">
                       {search.trim() ? shelfRows.matches.length ? shelfRows.matches.map(stock => searchLine({ key: stock.symbol, symbol: stock.symbol, name: stock.name, stock, ...priced(stock) })) : <div className="home-search-empty" role="status">No matching instruments.</div> : <>
@@ -460,9 +460,9 @@ export function HomeWorkspace({
           </section>}
 
           {activeMarket === 'global' && <section className="home-section home-portfolio-card home-global-account">
-            <header><span><Globe2 size={17}/><b>Global performance</b></span><div className="home-portfolio-actions"><button className="home-balance-toggle" disabled={!preferencesReady} aria-label={privateBalances?'Show balances on Home':'Hide balances on Home'} aria-pressed={privateBalances} onClick={() => updatePreferences({...preferences,privateBalances:!privateBalances})}>{privateBalances?<Eye size={16}/>:<EyeOff size={16}/>}{privateBalances?'Show':'Hide'}</button><button onClick={openGlobalPnl}>View P&amp;L <ChevronRight size={14}/></button></div></header>
-            <div className="home-portfolio-row" aria-label="Global portfolio snapshot">
-              <button className="home-today-pnl" onClick={openGlobalPnl} aria-label="Global open profit and loss"><small>Open P&amp;L</small><strong className={!privateBalances && globalOpenPnl < 0 ? 'negative' : 'positive'}>{privateBalances ? '••••' : globalPnlComplete ? formatUsd(globalOpenPnl) : 'Awaiting quotes'}</strong></button>
+            <header><span><Bitcoin size={17}/><b>USD wallet performance</b></span><div className="home-portfolio-actions"><button className="home-balance-toggle" disabled={!preferencesReady} aria-label={privateBalances?'Show balances on Home':'Hide balances on Home'} aria-pressed={privateBalances} onClick={() => updatePreferences({...preferences,privateBalances:!privateBalances})}>{privateBalances?<Eye size={16}/>:<EyeOff size={16}/>}{privateBalances?'Show':'Hide'}</button><button onClick={openGlobalPnl}>View P&amp;L <ChevronRight size={14}/></button></div></header>
+            <div className="home-portfolio-row" aria-label="USD wallet snapshot">
+              <button className="home-today-pnl" onClick={openGlobalPnl} aria-label="USD wallet open profit and loss"><small>Open P&amp;L</small><strong className={!privateBalances && globalOpenPnl < 0 ? 'negative' : 'positive'}>{privateBalances ? '••••' : globalPnlComplete ? formatUsd(globalOpenPnl) : 'Awaiting quotes'}</strong></button>
               <div className="home-funds-used" title="Funds committed to global positions and pending orders"><small>Funds in use</small><b>{privateBalances ? '••••' : globalWallet !== null && globalAvailable !== null ? formatUsd(globalWallet-globalAvailable) : '—'}</b></div>
               <button onClick={openGlobalPnl}><small>Open</small><b>{globalPositions.length}</b></button>
               <button onClick={openGlobalPnl}><small>Pending</small><b>{globalOpenOrders}</b></button>

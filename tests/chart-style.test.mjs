@@ -75,7 +75,7 @@ test("volume candles darken with relative volume and series points follow the st
   assert.equal(highLow.close, 14);
 });
 
-test("compare overlays sanitize keys and route global symbols to Delta candles", () => {
+test("compare overlays keep Indian markets and crypto and drop retired symbols", () => {
   assert.ok(COMPARE_KEY_PATTERN.test("NSE_INDEX|Nifty 50"));
   assert.ok(COMPARE_KEY_PATTERN.test("DELTA|SPYXUSD"));
   assert.deepEqual(sanitizeComparedSymbols([
@@ -83,13 +83,15 @@ test("compare overlays sanitize keys and route global symbols to Delta candles",
     { instrumentKey: "javascript:alert(1)", symbol: "X", name: "X", exchange: "NSE" },
     { instrumentKey: "DELTA|SPYXUSD", symbol: "SPYXUSD", name: "S&P 500", exchange: "DELTA" },
     { instrumentKey: "REF|SPY", symbol: "SPY", name: "S&P 500 ETF", exchange: "GLOBAL" },
+    { instrumentKey: "REF|BTC-USD", symbol: "BTC-USD", name: "Bitcoin spot", exchange: "GLOBAL" },
+    { instrumentKey: "TVC|UKOIL", symbol: "BRENT", name: "Brent", exchange: "TVC" },
+    { instrumentKey: "DELTA|ETHUSD", symbol: "ETHUSD", name: "Ethereum", exchange: "DELTA" },
     { instrumentKey: "REF|UNKNOWN", symbol: "UNKNOWN", name: "Unknown", exchange: "GLOBAL" },
     { instrumentKey: "NSE_INDEX|Nifty 50", symbol: "NIFTY", name: "dup", exchange: "NSE" },
-  ]).map((item) => item.instrumentKey), ["NSE_INDEX|Nifty 50", "DELTA|SPYXUSD", "REF|SPY"]);
+  ]).map((item) => item.instrumentKey), ["NSE_INDEX|Nifty 50", "REF|BTC-USD", "DELTA|ETHUSD"]);
   assert.equal(sanitizeComparedSymbols(Array.from({ length: 12 }, (_, i) => ({ instrumentKey: `NSE_EQ|INE${i}`, symbol: `S${i}`, name: "S", exchange: "NSE" }))).length, MAX_COMPARED_SYMBOLS);
-  assert.match(comparisonRequest("DELTA|SPYXUSD", "1D"), /\/api\/global-markets\?.*mode=candles/);
+  assert.match(comparisonRequest("DELTA|ETHUSD", "1D"), /\/api\/global-markets\?.*mode=candles/);
   assert.match(comparisonRequest("NSE_INDEX|Nifty 50", "5m"), /\/api\/upstox\/candles\?/);
-  assert.match(comparisonRequest("TVC|UKOIL", "1H"), /symbol=BRENT/);
   assert.equal(Math.round(compareChangePercent([{ time: 1, open: 100, high: 100, low: 100, close: 100, volume: 1 }, { time: 2, open: 110, high: 110, low: 110, close: 110, volume: 1 }])), 10);
   assert.equal(COMPARE_COLORS.length, 6);
   assert.equal(sanitizeComparedSymbols([{ instrumentKey: "NSE_EQ|INE002A01018", symbol: "RELIANCE", color: "#e91e63" }])[0].color, "#e91e63");

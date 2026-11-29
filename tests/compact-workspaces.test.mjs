@@ -295,6 +295,8 @@ async function componentHarness(path, name, initialStates = []) {
     "@/lib/search-shelf": searchShelf,
     "@/lib/equity-watch": { volumeLabel: () => "" },
     "./MarketDirectory": { MarketDirectory: () => null },
+    "@/lib/delta-option-list": await import("../lib/delta-option-list.ts"),
+    "./DeltaOptionList": { DeltaOptionList: () => null },
     "./HomeActivity": { HomeActivity: () => null },
     "./HomeDerivatives": { HomeDerivatives: () => null },
     "./DesktopMarketVisuals": { DesktopPriceLine: () => null, DesktopPercentGauge: () => null },
@@ -355,7 +357,7 @@ test("each Home market-pulse card opens its own index, not the last chart", asyn
   assert.deepEqual(selected, symbols);
 });
 
-test("Home separates Indian and global wallets, search, and add-cash target", async () => {
+test("Home separates Indian and crypto wallets, search, and add-cash target", async () => {
   const harness = await componentHarness("components/HomeWorkspace.tsx", "HomeWorkspace");
   const props = {
     indices: [{symbol: 'NIFTY', label: 'NIFTY', price: 1, points: 0, changePercent: 0, live: false}],
@@ -372,28 +374,24 @@ test("Home separates Indian and global wallets, search, and add-cash target", as
   view = harness.render(props);
   assert.equal(elements(view).filter(node => node.props?.className === 'home-index-card').length, 0);
   assert.ok(elements(view).some(node => node.props?.className?.includes('home-global-account')));
-  assert.ok(elements(view).some(node => node.props?.placeholder?.startsWith('Search US, crypto')));
+  assert.ok(elements(view).some(node => node.props?.placeholder?.startsWith('Search crypto')));
   assert.equal(elements(view).some(node => node.props?.className === 'home-wallet-card'), false);
 });
 
-test("market directory switches categories, searches and opens the original chart symbol", async () => {
+test("crypto directory shows only crypto and opens the original chart symbol", async () => {
   const harness = await componentHarness("components/MarketDirectory.tsx", "MarketDirectory");
   const opened = [];
   const make = (symbol, name, tag) => ({ symbol, name, categories: ['GLOBAL', tag], instrumentKey: `DELTA|${symbol}`, assetType: 'FUTURE' });
-  const props = {market: 'global', instruments: [make('AAPLXUSD','Apple','US_MARKET'), make('NVDAXUSD','NVIDIA','US_MARKET'), make('BTCUSD','Bitcoin','CRYPTO'), make('XAUTUSD','Gold','METAL')], onOpen: symbol => opened.push(symbol)};
-  let view = harness.render(props);
-  const rows = () => elements(view).filter(node => node.props?.className === 'market-directory-row');
-  assert.match(viewText(rows()[0]), /NVIDIA/);
-  rows()[0].props.onClick();
-  assert.deepEqual(opened, ['NVDAXUSD']);
+  const props = {market: 'global', instruments: [make('AAPLXUSD','Apple','US_MARKET'), make('BTCUSD','Bitcoin','CRYPTO'), make('XAUTUSD','Gold','METAL')], onOpen: symbol => opened.push(symbol)};
+  const view = harness.render(props);
+  const rows = elements(view).filter(node => node.props?.className === 'market-directory-row');
+  assert.equal(rows.length, 1);
+  assert.match(viewText(rows[0]), /Bitcoin/);
+  rows[0].props.onClick();
+  assert.deepEqual(opened, ['BTCUSD']);
   const tabs = elements(view).find(node => node.props?.className === 'market-directory-tabs');
-  tabs.props.children[1].props.onClick(); view = harness.render(props);
-  assert.equal(rows().length, 1); assert.match(viewText(rows()[0]), /Bitcoin/);
-  tabs.props.children[2].props.onClick(); view = harness.render(props);
-  assert.match(viewText(rows()[0]), /Gold/);
-  elements(view).find(node => node.props?.className === 'market-directory-search-toggle').props.onClick(); view = harness.render(props);
-  elements(view).find(node => node.type === 'input').props.onChange({target:{value:'not-a-match'}}); view = harness.render(props);
-  assert.equal(rows().length, 0); assert.match(viewText(view), /No matches/);
+  assert.match(viewText(tabs), /Crypto.*Options/);
+  assert.doesNotMatch(viewText(tabs), /US markets|Commodities/);
 });
 
 test("index row keyboard navigation does not swallow the watchlist-star action", async () => {

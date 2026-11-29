@@ -1,4 +1,4 @@
-import { deltaOptionRoot } from "./global-contracts.ts";
+import { deltaOptionRoot, isKnownNonCryptoDeltaSymbol } from "./global-contracts.ts";
 
 export type ListedDeltaOption = {
   symbol: string;
@@ -13,10 +13,6 @@ export type ListedDeltaOption = {
 
 export type DeltaOption = ListedDeltaOption & { instrumentKey: string; expiry: string; strikePrice: number; optionType: "CE" | "PE" };
 
-export const isTokenisedDelta = (item: ListedDeltaOption) =>
-  item.categories?.some(tag => tag === "METAL" || tag === "GOLD" || tag === "US_MARKET") ||
-  ["XAUT", "PAXG", "SLVON"].includes(item.underlyingSymbol ?? deltaOptionRoot(item.symbol) ?? item.symbol.replace(/USD$/, ""));
-
 export function deltaChartOptionRoot(item: ListedDeltaOption) {
   if (!item.instrumentKey?.startsWith("DELTA|")) return null;
   const symbol = item.instrumentKey.slice(6);
@@ -27,7 +23,7 @@ export function deltaOptionDirectory(items: readonly ListedDeltaOption[]) {
   const roots = new Map<string, DeltaOption[]>();
   for (const item of items) {
     const root = deltaOptionRoot(item.symbol);
-    if (!root || item.assetType !== "OPTION" || item.instrumentKey !== `DELTA|${item.symbol}` ||
+    if (!root || isKnownNonCryptoDeltaSymbol(item.symbol) || !item.categories.includes("CRYPTO") || item.assetType !== "OPTION" || item.instrumentKey !== `DELTA|${item.symbol}` ||
       !item.expiry || !Number.isFinite(Date.parse(item.expiry)) ||
       !item.strikePrice || !Number.isFinite(item.strikePrice) || item.strikePrice < 0 ||
       (item.optionType !== "CE" && item.optionType !== "PE")) continue;

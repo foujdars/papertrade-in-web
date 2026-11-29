@@ -137,7 +137,7 @@ Charts use the open-source [TradingView Lightweight Charts](https://github.com/t
 
 The **Bot** tab sits to the right of **P&L** on desktop and mobile. It uses the existing Global USD paper wallet, order rules and [Delta India public market-data endpoints](https://docs.delta.exchange/). No exchange credentials, AI subscription, paid bot service or new backend account is required.
 
-1. Open **Bot**, then choose Bitcoin (`BTCUSD`), Ethereum (`ETHUSD`), Solana (`SOLUSD`) or tokenised Gold (`XAUTUSD`). Unavailable contracts remain disabled by the existing market-data validation.
+1. Open **Bot**, then choose Bitcoin (`BTCUSD`), Ethereum (`ETHUSD`) or Solana (`SOLUSD`). Unavailable contracts remain disabled by the existing market-data validation.
 2. Click **Use my EMA 21** or **Use my EMA 5 reversal**, or choose EMA crossover, RSI reversal or range breakout. Select up to four entry timeframes: 1m, 3m, 5m, 15m, 30m, 1H, 4H or 1D. The EMA presets initially select 5m and 15m.
 3. Optionally add a higher-timeframe EMA trend filter. For example, watch 5m and 15m entries while requiring longs above the completed 1H EMA 21 and shorts below it. The filter timeframe must exceed every entry timeframe; missing or stale filter history blocks entries.
 4. Choose fixed USD notional or a **USD stop-risk budget** with a maximum notional cap. Use percentage exits or a signal-candle stop with a reward/risk target (the presets use 2R). Signal stops sit beyond the trigger candle low for longs or high for shorts, with an adjustable tick buffer. Planned risk excludes fees, funding and gaps; it is not a maximum-loss guarantee. Lots round down and the notional cap always applies.
@@ -157,7 +157,7 @@ Run `npm run test:bot` for EMA setups across all eight timeframes, trend filters
 
 ## Notification controls
 
-Open the notification bell to switch **EMA 21 alerts** (BTC, ETH and Gold, 5m/15m) and **EMA 5 alerts** (BTC, 5m/15m) on or off independently. Both remain on by default for existing installations. Choices persist on the current browser/device, sync to its registered push token, and are checked by server dispatch, browser push, Android delivery and the in-app inbox. Custom chart alerts retain their own settings. A failed background sync is shown with a retry option; local preferences still apply and registration uses the saved choices when reconnecting.
+Open the notification bell to switch **EMA 21 alerts** (BTC and ETH, 5m/15m) and **EMA 5 alerts** (BTC, 5m/15m) on or off independently. Both remain on by default for existing installations. Choices persist on the current browser/device, sync to its registered push token, and are checked by server dispatch, browser push, Android delivery and the in-app inbox. Custom chart alerts retain their own settings. A failed background sync is shown with a retry option; local preferences still apply and registration uses the saved choices when reconnecting.
 
 Run `npm run test:notifications` for notification policies, device registration, and independent EMA delivery. The optional native helper check uses `javac` and skips when a JDK is unavailable. Run `node tests/browser/notification-controls.cjs` against a preview with `TEST_BASE_URL`, `PLAYWRIGHT_MODULE_PATH` and optional `CHROMIUM_PACKAGE` for panel controls, persistence, cross-tab updates and viewport checks. Native receiver changes require an Android rebuild to reach installed APKs.
 

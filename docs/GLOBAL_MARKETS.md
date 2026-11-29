@@ -1,27 +1,12 @@
-# Global markets practice
+# Crypto paper trading
 
-Home → Bitcoin · Gold · Brent opens the workspace. Home search supports all three symbols; saved instruments appear among Home favourites. The NSE P&L screen links to the separate global history.
+Open **Crypto** on Home to browse spot charts and Delta Exchange India futures and options. Indian markets include NSE, BSE and MCX, with a separate INR wallet.
 
-## USD reference charts
+## Crypto market data
 
-Home → Global → US markets, Crypto or Commodities lists USD reference instruments above Delta contracts. These are chart and replay instruments. The header shows the provider and the latest candle time. A candle close is a market-data observation, and feeds may be delayed or show the last available session.
+Spot charts use public Coinbase Exchange candle data with Kraken as a fallback. They are available for charting and replay. Paper orders use the observed Delta Exchange India order book and published contract specifications for crypto derivatives. The app does not submit orders to the exchange.
 
-| Instrument | Primary | Automatic fallback |
-| --- | --- | --- |
-| US-listed shares, ADRs and ETFs | Alpaca IEX | Twelve Data |
-| USD spot crypto | Coinbase Exchange | Kraken |
-| XAU/USD spot gold | Twelve Data | OANDA practice midpoint |
-
-Crypto requests use public endpoints. Configure the stock and gold feeds with the server-side variables in `.env.example`. Twelve Data requires a plan that covers XAU/USD for gold. The OANDA practice account must have access to XAU_USD. Confirm that your providers' plans permit your app's display use and cover the required intervals. Some providers limit how far back intraday history goes. IEX is a single US venue, and crypto volume is specific to the exchange. Gold spot does not include exchange volume.
-
-The provider switch applies to the same USD instrument when the first source fails or returns no usable candles. The chart reports an outage when both sources fail. Reference data does not enter the Delta order, margin or funding calculations.
-
-## Derivatives and other instruments
-
-- BTCUSD and XAUTUSD use the public, read-only Delta Exchange India REST API. Gold is **tokenised Tether Gold**, not an XAU/USD spot or MCX contract.
-- Contract size, tick, margin scaling, position limits, fees and funding interval come from live product metadata. Current small-position maximum leverage is 200× BTC / 100× XAUT; larger positions have lower limits.
-- Brent is watch-only via the official TradingView TVC:UKOIL widget, explicitly labelled a CFD reference. ICEEUR:BRN1! is not licensed for the free embedded widget. There are no Brent orders or alerts.
-- No exchange credentials or exchange order endpoints are used.
+The crypto catalogue and option chains exclude tokenised stocks and commodities. Quotes and settlement observations remain available for older practice positions in retired markets so that positions can close and wallet records can reconcile.
 
 ## Simulation boundaries
 
@@ -35,6 +20,6 @@ The provider switch applies to the same USD instrument when the first source fai
 
 ## Verification
 
-`npm test` includes global accounting and alert regression tests. `tests/browser/global-markets.cjs` covers the mobile order workflow, partial closes, indicator application, alert delivery to the in-app notification centre, instrument search, navigation, four viewport widths, and unchanged NSE storage using deterministic mocked quotes. Set `GLOBAL_APP_URL` and `PLAYWRIGHT_MODULE_PATH` as needed.
+`npm test` includes crypto accounting and alert regression tests.
 
-Separately verify live snapshots/candles and the real Brent widget before release; mocked browser tests alone do not prove provider availability. Android loads the hosted site, so these web changes do not require an APK rebuild. Physical-device behaviour has not been certified by desktop browser tests.
+Separately verify live snapshots and candles before release; mocked browser tests alone do not prove provider availability. Android loads the hosted site, so these web changes do not require an APK rebuild. Physical-device behaviour has not been certified by desktop browser tests.

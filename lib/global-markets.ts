@@ -3,7 +3,7 @@ import type { PaperBot } from "./paper-bot-state";
 import type { Candle } from "./market";
 import type { Instrument } from "./market";
 import type { GlobalOrderFields, GlobalProtection } from "./global-order-engine";
-import { isDeltaDatedFutureSymbol, isDeltaOptionSymbol, normalizeDeltaOptionSpec } from "./global-contracts.ts";
+import { deltaContractRoot, isDeltaDatedFutureSymbol, isDeltaOptionSymbol, isKnownNonCryptoDeltaSymbol, normalizeDeltaOptionSpec } from "./global-contracts.ts";
 import type { OptionEvent, OptionOrder, OptionPosition } from "./global-option-orders.ts";
 
 export const GLOBAL_SYMBOLS = ["BTCUSD", "ETHUSD", "XAUTUSD", "BRENT"] as const;
@@ -73,28 +73,7 @@ export const GLOBAL_CHART_INSTRUMENTS: Instrument[] = [
     lotSize: 1,
     underlyingSymbol: "ETH",
   },
-  {
-    symbol: "XAUTUSD",
-    name: "Gold perpetual",
-    exchange: "DELTA",
-    price: 0,
-    change: 0,
-    instrumentKey: "DELTA|XAUTUSD",
-    categories: ["GLOBAL", "GOLD"],
-    assetType: "FUTURE",
-    lotSize: 1,
-    underlyingSymbol: "XAUT",
-  },
-  {
-    symbol: "BRENT",
-    name: "Brent crude oil",
-    exchange: "TVC",
-    price: 0,
-    change: 0,
-    instrumentKey: "TVC|UKOIL",
-    categories: ["GLOBAL", "ENERGY"],
-    assetType: "INDEX",
-  },
+
 ];
 export const deltaSymbolFromInstrumentKey = (
   value?: string,
@@ -108,25 +87,24 @@ export const deltaOptionSymbolFromInstrumentKey = (value?: string): string | nul
   const symbol = value?.startsWith("DELTA|") ? value.slice(6) : "";
   return isDeltaOptionSymbol(symbol) ? symbol : null;
 };
-function deltaUnderlyingCategory(root: string, row: Record<string, any>) {
-  const tags: string[] = Array.isArray(row.product_specs?.tags) ? row.product_specs.tags.map((tag: unknown) => String(tag).toLowerCase()) : [];
-  if (["XAUT", "PAXG", "SLVON"].includes(root) || tags.includes("metal")) return "METAL";
-  if (tags.some(tag => tag === "xstock" || tag === "bstocks" || tag === "bstock")) return "US_MARKET";
-  return null;
+export function isNonCryptoDeltaProduct(row: Record<string, any>, symbol: string) {
+  const tags: unknown[] = Array.isArray(row.product_specs?.tags) ? row.product_specs.tags : [];
+  return isKnownNonCryptoDeltaSymbol(symbol) ||
+    tags.some(tag => /^(?:xstocks?|bstocks?|stocks?|equity|metals?|gold|silver|energy|commodit(?:y|ies)|forex|fx)$/i.test(String(tag).trim())) ||
+    /\b(?:xstock|bstocks?)\b/i.test(row.underlying_asset?.name ?? "");
 }
 
 export function normalizeDeltaCatalogue(rows: Record<string, any>[]): Instrument[] {
   const bySymbol = new Map<string, Instrument>();
-  const categoriesByRoot = new Map<string, string>();
+  const excludedRoots = new Set<string>();
   for (const row of rows) {
-    if (!row || row.contract_type !== "perpetual_futures" || typeof row.symbol !== "string" || !isDeltaPerpSymbol(row.symbol)) continue;
-    const root = row.symbol.slice(0, -3);
-    const category = deltaUnderlyingCategory(root, row);
-    if (category) categoriesByRoot.set(root, category);
+    if (typeof row?.symbol === "string" && isNonCryptoDeltaProduct(row, row.symbol)) {
+      excludedRoots.add(deltaContractRoot(row.symbol));
+    }
   }
   for (const row of rows) {
     const symbol = row?.symbol;
-    if (typeof symbol !== "string") continue;
+    if (typeof symbol !== "string" || excludedRoots.has(deltaContractRoot(symbol))) continue;
     if (row.contract_type === "call_options" || row.contract_type === "put_options") {
       try {
         const spec = normalizeDeltaOptionSpec(row, symbol, Date.now());
@@ -136,7 +114,7 @@ export function normalizeDeltaCatalogue(rows: Record<string, any>[]): Instrument
           name: `${spec.underlying} ${spec.contractType === "call_options" ? "Call" : "Put"} $${spec.strike.toLocaleString("en-US")} · ${new Date(spec.expiry).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}`,
           exchange: "DELTA", price: 0, change: 0,
           instrumentKey: `DELTA|${symbol}`,
-          categories: ["GLOBAL", "OPTION", spec.underlying, deltaUnderlyingCategory(spec.underlying, row) ?? categoriesByRoot.get(spec.underlying) ?? "CRYPTO"],
+          categories: ["GLOBAL", "OPTION", spec.underlying, "CRYPTO"],
           assetType: "OPTION",
           optionType: spec.contractType === "call_options" ? "CE" : "PE",
           strikePrice: spec.strike,
@@ -154,7 +132,6 @@ export function normalizeDeltaCatalogue(rows: Record<string, any>[]): Instrument
       if (!spec.operational || spec.reduceOnly) continue;
     } catch { continue; }
     const underlying = row.contract_unit_currency ?? symbol.replace(/USD(?:_[A-Z0-9]+)?$/, "");
-    const category = deltaUnderlyingCategory(underlying, row) ?? categoriesByRoot.get(underlying) ?? "CRYPTO";
     const name = row.underlying_asset?.name ?? underlying;
     bySymbol.set(symbol, {
       symbol,
@@ -163,7 +140,7 @@ export function normalizeDeltaCatalogue(rows: Record<string, any>[]): Instrument
       price: 0,
       change: 0,
       instrumentKey: `DELTA|${symbol}`,
-      categories: spec.expiry ? ["GLOBAL", category, "DATED_FUTURE"] : ["GLOBAL", category],
+      categories: spec.expiry ? ["GLOBAL", "CRYPTO", "DATED_FUTURE"] : ["GLOBAL", "CRYPTO"],
       ...(spec.expiry ? { expiry: new Date(spec.expiry).toISOString() } : {}),
       assetType: "FUTURE",
       lotSize: 1,

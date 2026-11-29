@@ -1,5 +1,4 @@
 import { deltaOptionRoot } from "./global-contracts.ts";
-import { isTokenisedDelta } from "./delta-option-list.ts";
 import type { Instrument } from "./market";
 import type { SpreadMarket } from "./spread-chain-client";
 
@@ -19,7 +18,7 @@ export function optionBuilderContext(option: Instrument): BuilderContext {
   const symbolDate = date ? `20${date.slice(4)}-${date.slice(2,4)}-${date.slice(0,2)}` : "";
   const expiry = option.expiry ?? symbolDate;
   return {
-    initialMarket: delta ? (isTokenisedDelta(option) ? "tokens" : "crypto") : metal ? "metals" : "india",
+    initialMarket: delta ? "crypto" : metal ? "metals" : "india",
     initialRoot: delta ?? (metal ? option.underlyingSymbol : option.underlyingKey ?? option.underlyingSymbol) ?? "",
     initialExpiry: metal && option.underlyingKey?.startsWith("MCX_FO|") ? `${expiry.slice(0,10)}~${option.underlyingKey}` : expiry,
     initialContract: delta ? option.symbol : option.instrumentKey,

@@ -1,11 +1,11 @@
 import {
+  isNonCryptoDeltaProduct,
   normalizeGlobalCandles,
   normalizeDeltaCatalogue,
   normalizePerpQuote,
   normalizeDeltaFutureSpec,
 } from "@/lib/global-markets";
-import { isDeltaOptionRoot, isSafeDeltaContractSymbol, normalizeDeltaOptionQuote, normalizeDeltaOptionSpec, normalizeDeltaSettlement } from "@/lib/global-contracts";
-import { isTokenisedDelta } from "@/lib/delta-option-list";
+import { deltaContractRoot, isDeltaOptionRoot, isSafeDeltaContractSymbol, normalizeDeltaOptionQuote, normalizeDeltaOptionSpec, normalizeDeltaSettlement } from "@/lib/global-contracts";
 import { aggregateChartCandles, deltaHistoryPlan } from "@/lib/chart-history";
 import { bookPrices, finiteQuote, positiveQuote, reportedGreeks, type SpreadContract, type SpreadSeries, type SpreadFuture } from "@/lib/vertical-spread";
 export const runtime = "nodejs";
@@ -140,10 +140,10 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams,
     symbol = params.get("symbol") ?? "BTCUSD",
     mode = params.get("mode") ?? "snapshot";
-  if (mode === "token-option-roots" || mode === "crypto-option-roots") {
+  if (mode === "crypto-option-roots") {
     try {
       const roots = [...new Set((await getCatalogue()).filter(item => item.assetType === "OPTION" && item.expiry &&
-        Date.parse(item.expiry) > Date.now() && isTokenisedDelta(item) === (mode === "token-option-roots")).map(item => item.underlyingSymbol!))].sort();
+        Date.parse(item.expiry) > Date.now()).map(item => item.underlyingSymbol!))].sort();
       return Response.json({ ok: true, roots }, { headers: { "Cache-Control": "no-store" } });
     } catch {
       return Response.json({ ok: false, error: "Delta options unavailable" }, { status: 503 });
@@ -160,6 +160,7 @@ export async function GET(request: Request) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : "Catalogue unavailable." }, { status: 503 });
     }
   }
+  if (mode !== "candles" && mode !== "snapshot") return Response.json({ ok: false, error: "Unsupported request." }, { status: 400 });
   if (!isSafeDeltaContractSymbol(symbol))
     return Response.json(
       { ok: false, error: "Unsupported Delta contract symbol." },
@@ -169,7 +170,16 @@ export async function GET(request: Request) {
     const product = await delta(`products/${symbol}`, 300000);
     const kind = product.contract_type;
     if (!["perpetual_futures", "futures", "call_options", "put_options"].includes(kind) || product.quoting_asset?.symbol !== "USD" || product.settling_asset?.symbol !== "USD") throw new Error("Unsupported Delta contract.");
+    let retired = isNonCryptoDeltaProduct(product, symbol);
+    if (!retired && kind !== "perpetual_futures") {
+      const underlyingSymbol = `${deltaContractRoot(symbol)}USD`;
+      const underlying = await delta(`products/${underlyingSymbol}`, 300000).catch(() => null);
+      retired = Boolean(underlying && isNonCryptoDeltaProduct(underlying, underlyingSymbol));
+    }
     if (mode === "candles") {
+      if (retired) {
+        return Response.json({ ok: false, error: "Only crypto contracts are supported." }, { status: 400 });
+      }
       const timeframe = params.get("timeframe") ?? "5m";
       let plan;
       try { plan = deltaHistoryPlan(timeframe, params); }
@@ -194,16 +204,13 @@ export async function GET(request: Request) {
         { headers: { "Cache-Control": "no-store" } },
       );
     }
-    if (mode !== "snapshot")
-      return Response.json(
-        { ok: false, error: "Unsupported request." },
-        { status: 400 },
-      );
     if (kind === "call_options" || kind === "put_options") {
       const settlement = normalizeDeltaSettlement(product, symbol);
       if (settlement !== null) return Response.json({ ok: true, kind: "option", settlement }, { headers: { "Cache-Control": "no-store" } });
       const spec = normalizeDeltaOptionSpec(product, symbol, Date.now());
       if (!spec.operational) throw new Error("Option is not open for trading.");
+      // Keep quotes available for existing positions while disabling new entries.
+      if (retired) spec.operational = false;
       const ticker = await delta(`tickers/${symbol}`, 2000);
       return Response.json({ ok: true, kind: "option", spec, quote: normalizeDeltaOptionQuote(ticker, symbol) }, { headers: { "Cache-Control": "no-store" } });
     }
@@ -214,6 +221,7 @@ export async function GET(request: Request) {
     }
     const spec = normalizeDeltaFutureSpec(product, symbol, Date.now());
     if (!spec.operational) throw new Error("Contract is not currently available for trading.");
+    if (retired) spec.reduceOnly = true;
     const ticker = await delta(`tickers/${symbol}`, 2000);
     return Response.json(
       {

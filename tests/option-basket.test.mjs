@@ -11,15 +11,15 @@ const contract = (strike, kind = "CE", multiplier = 1) => ({id: kind + strike, k
 const leg = (c, side, premium, lots = 1) => ({contract: c, side, premium, lots});
 const future = { id:"NSE_FO|123", symbol:"NIFTY DEC FUT", kind:"FUT", series, futureExpiry:series, multiplier:25, exchangeLot:25, bid:99, ask:100, last:100 };
 
-test("chart context preserves the exact listing across NSE, MCX, crypto and token options", () => {
+test("chart context preserves the exact listing across NSE, MCX and crypto options", () => {
   const nse = {exchange:"NSE", instrumentKey:"NSE_FO|1", underlyingKey:"NSE_INDEX|Nifty 50", optionType:"PE", strikePrice:100, expiry:series};
   assert.equal(optionBuilderContext(nse).initialRoot, nse.underlyingKey);
   const metal = optionBuilderContext({...nse, exchange:"MCX", instrumentKey:"MCX_FO|2", underlyingSymbol:"GOLDM", underlyingKey:"MCX_FO|3"});
   assert.deepEqual([metal.initialMarket,metal.initialRoot,metal.initialExpiry,metal.initialContract],["metals","GOLDM",series+"~MCX_FO|3","MCX_FO|2"]);
-  for (const root of ["BTC","ETH","SOL","XAUT"]) {
+  for (const root of ["BTC","ETH","SOL"]) {
     const symbol = "P-"+root+"-100-271230";
     const c = optionBuilderContext({symbol,instrumentKey:"DELTA|"+symbol,exchange:"DELTA",categories:["GLOBAL","OPTION"]});
-    assert.deepEqual([c.initialMarket,c.initialContract,c.initialExpiry,c.initialKind,c.initialStrike],[root === "XAUT" ? "tokens" : "crypto",symbol,series,"PE",100]);
+    assert.deepEqual([c.initialMarket,c.initialContract,c.initialExpiry,c.initialKind,c.initialStrike],["crypto",symbol,series,"PE",100]);
   }
 });
 

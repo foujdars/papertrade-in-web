@@ -9,7 +9,7 @@ import { bookPrices } from "./vertical-spread.ts";
 
 export type IndianBook = { bid?: number; ask?: number; bidSize?: number; askSize?: number; at?: string };
 export type DeltaBasketSnapshot = OptionSnapshot | { spec: PerpSpec; quote: PerpQuote };
-export type BasketVenue = {market: "india" | "metals" | "crypto" | "tokens"; root: string; rootLabel: string; expiry: string; legs: PricedLeg[]};
+export type BasketVenue = {market: "india" | "metals" | "crypto"; root: string; rootLabel: string; expiry: string; legs: PricedLeg[]};
 
 function checkPrice(side: BasketSide, actual: number | null, reviewed: number) {
   if (actual === null || !Number.isFinite(actual) || actual <= 0 || (side === "BUY" ? actual > reviewed : actual < reviewed))
