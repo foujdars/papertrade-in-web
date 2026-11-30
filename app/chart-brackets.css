@@ -12,20 +12,34 @@
   --bracket-target: var(--green, #0b9f7a);
   --bracket-stop: var(--red, #e23b4a);
 }
+.terminal-shell .chart-bracket-tool .risk-line { transform: none; }
 .terminal-shell .chart-bracket-tool .risk-entry-line { border-top: 1px solid var(--bracket-entry); background: none; color: var(--bracket-entry); }
 .terminal-shell .chart-bracket-tool :is(.risk-target-line, .risk-stop-line) { height: 1px; border: 0; pointer-events: none; background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 4px) left center / 5px 1px repeat-x; }
-.terminal-shell .chart-bracket-tool :is(.risk-target-line, .risk-stop-line) .bracket-pill { cursor: ns-resize; touch-action: none; }
-.terminal-shell .chart-bracket-tool :is(.risk-target-line, .risk-stop-line) .bracket-pill > :not(button) { cursor: ns-resize; }
 .terminal-shell .chart-bracket-tool .risk-target-line { color: var(--bracket-target); }
 .terminal-shell .chart-bracket-tool .risk-stop-line { color: var(--bracket-stop); }
-.terminal-shell .chart-bracket-tool .bracket-pill { position: absolute; top: 50%; left: 0; width: max-content; max-width: calc(100% - 8px); transform: translateY(-50%); display: flex; height: 18px; border: 1px solid currentColor; border-radius: 0; background: color-mix(in srgb, var(--surface, #fff) 82%, transparent); color: inherit; overflow: hidden; pointer-events: auto; z-index: 2; }
-.terminal-shell .chart-bracket-tool .bracket-pill > * { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 16px; padding: 0 4px; border: 0; border-right: 1px solid currentColor; background: transparent; color: inherit; font-size: 9px; font-weight: 400; font-synthesis: none; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer; }
-.terminal-shell .chart-bracket-tool .bracket-pill * { font-weight: 400; font-synthesis: none; }
-.terminal-shell .chart-bracket-tool .bracket-pill > :last-child { border-right: 0; }
+.chart-bracket-tool .risk-line::before { content: ""; position: absolute; left: 5px; top: min(0px, var(--bracket-offset)); height: max(var(--bracket-offset), calc(0px - var(--bracket-offset))); border-left: 1px solid currentColor; pointer-events: none; }
+.terminal-shell .chart-bracket-tool .bracket-pill {
+  position: absolute; z-index: 2; top: var(--bracket-offset); left: 4px; transform: translateY(-50%);
+  display: flex; align-items: stretch; width: max-content; max-width: calc(100% - 8px); height: 28px;
+  border: 1px solid currentColor; border-radius: 5px; background: var(--surface, #fff);
+  color: inherit; pointer-events: auto; user-select: none; font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.chart-bracket-tool .bracket-pill > * { display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; border: 0; background: transparent; color: inherit; font: inherit; white-space: nowrap; }
+.chart-bracket-tool .bracket-pill > * + * { border-left: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
+.chart-bracket-tool .bracket-grip { gap: 6px; cursor: ns-resize; touch-action: none; }
+.chart-bracket-tool .bracket-entry-details { gap: 6px; }
+.chart-bracket-tool .bracket-grip b { letter-spacing: .04em; }
+.chart-bracket-tool .bracket-preview-pnl { color: var(--text); }
+.chart-bracket-tool .bracket-pill button { min-width: 26px; cursor: pointer; }
 .terminal-shell .chart-bracket-tool .bracket-unset { background: none; }
-.terminal-shell .chart-bracket-tool .bracket-unset .bracket-pill { border-style: dashed; }
+.chart-bracket-tool .bracket-unset .bracket-pill { border-style: dashed; }
 .terminal-shell .chart-bracket-tool.bracket-hidden .risk-entry-line { border-color: transparent; }
-.terminal-shell .chart-bracket-tool .bracket-pill :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.chart-bracket-tool .bracket-pill :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+@media (pointer: coarse) {
+  .terminal-shell .chart-bracket-tool .bracket-pill { height: 44px; font-size: 12px; }
+  .chart-bracket-tool .bracket-grip { padding-inline: 8px; }
+  .chart-bracket-tool .bracket-pill button { min-width: 36px; }
+}
 .terminal-shell .chart-trade-marker.stacked-marker { transform: translateX(-50%); width: auto; height: auto; }
 .terminal-shell .chart-trade-marker.stacked-marker svg { display: block; flex: none; }
 

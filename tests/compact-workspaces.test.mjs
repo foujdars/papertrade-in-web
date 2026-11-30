@@ -262,15 +262,27 @@ test("chart brackets start with entry only and commit protection only after a co
   assert.doesNotMatch(dashboard, /defaultProtectionPrices|automaticProtection/);
   assert.match(dashboard, /activeRiskToolEnabled = selectedPosition.quantity > 0/);
   assert.match(dashboard, /targetPrice: selectedProtection\?\.targetPrice \?\? 0/);
-  assert.match(chart, /if \(unset && !branchesOpen\) return null/);
+  assert.match(chart, /branchesOpen && bracketLines\.entry !== null/);
   assert.match(chart, /setExpandedEntry\(branchesOpen \? "" : entryKey\)/);
-  assert.match(chart, /setDraftRisk\(\{ key: entryKey, level, price \}\)/);
-  assert.match(chart, /event.type !== "pointercancel" && price > 0/);
+  assert.match(chart, /event.type === "pointerup" \? riskPriceAt\(event.clientY\) : null/);
   assert.doesNotMatch(chart, /onOrderToolChange\?\.\(level, price, false\)/);
   assert.match(dashboard, /if \(!committed \|\| selectedPosition.quantity <= 0/);
   assert.match(dashboard, /paper order placed/);
   assert.match(layout, /chart-brackets.css/);
-  assert.match(css, /\.bracket-level-chip/);
+  assert.match(css, /\.bracket-grip[^}]*touch-action: none/);
+});
+
+test("chart protection respects long and short triggers, tick sizes and tightly spaced handles", async () => {
+  const { bracketPrice, bracketLabelPositions } = await import("../lib/chart-brackets.ts");
+  const long = { side: "BUY", entryPrice: 99, referencePrice: 100.05, tickSize: .05 };
+  assert.equal(bracketPrice(100, "target", long), 100.1);
+  assert.equal(bracketPrice(101, "stopLoss", long), 100);
+  const short = { ...long, side: "SELL", tickSize: .0025 };
+  assert.equal(bracketPrice(105, "target", short), 100.0475);
+  assert.equal(bracketPrice(100, "stopLoss", short), 100.0525);
+  assert.equal(bracketPrice(0, "target", { ...short, referencePrice: .0025 }), null);
+  assert.deepEqual(bracketLabelPositions({ entry: 125, target: 124, stopLoss: 126 }, 250), { entry: 125, target: 79, stopLoss: 171 });
+  assert.deepEqual(bracketLabelPositions({ entry: 1, stopLoss: 0, target: 3 }, 180), { entry: 69, stopLoss: 23, target: 115 });
 });
 
 // Render the real component functions with deterministic hooks. This exercises

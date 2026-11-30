@@ -235,7 +235,11 @@
 .home-activity-table thead th { color: var(--muted); font-size: 10px; font-weight: 650; }
 .home-activity-table tbody tr + tr { border-top: 1px solid var(--line); }
 .home-activity-table tbody { font-size: 13px; }
-.home-activity-table tbody th b { font-weight: 650; }
+.home-activity-table tbody tr { cursor: pointer; }
+.home-activity-table tbody tr:focus-within { background: var(--soft); }
+@media (hover: hover) { .home-activity-table tbody tr:hover { background: var(--soft); } }
+.home-activity-table .home-trade-chart { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.home-trade-chart svg { margin-left: 2px; vertical-align: middle; color: var(--purple); }
 .home-activity-table small, .home-activity-wallet small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
 .home-activity-table .home-instrument-detail { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; margin-top: 3px; }
 .home-instrument-detail span:first-child { display: inline-flex; align-items: center; gap: 3px; }
