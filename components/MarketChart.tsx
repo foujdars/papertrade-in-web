@@ -48,6 +48,8 @@ import { createPineMarketData, pineTimeframe } from '@/lib/pine-market-data';
 import { loadAppliedPineScript, saveAppliedPineScript, type AppliedPineScript } from "@/lib/pine-workspace";
 import { ChartStudyRenderer } from "@/lib/chart-study-renderer";
 import { snapStudyCrosshair } from "@/lib/study-crosshair";
+import { bracketLabelPositions, bracketPrice, type BracketLevel } from "@/lib/chart-brackets";
+import { ChartPriceCursor, type PriceCursorHandle, type PriceCursorPoint } from "./ChartPriceCursor";
 import { STUDY_LINE_TOOLS, formatStudyValue, locateStudyPane, studyLinePoints, studyPaneSeries, type StudyDrawing } from "@/lib/study-pane-drawings";
 import { STUDIES, studyDefaults, studyTitle } from "@/lib/indicator-catalog";
 import { useIndicatorSettings, restoreHiddenStudies } from "@/lib/indicator-settings";
@@ -237,6 +239,7 @@ export type ChartAction =
   | "scale-indexed";
 
 export type ChartActionRequest = { type: ChartAction; token: number; instrumentKey?: string; timeframe?: string };
+type OlderHistoryStatus = "idle" | "loading" | "error" | "gap" | "end";
 
 export type ChartOrderTool = {
   enabled: boolean;
@@ -494,7 +497,7 @@ export function MarketChart({
   chartAction,
   onDrawingListClose,
   chartTheme = "light",
-  orderTool: suppliedOrderTool,
+  orderTool,
   tradeMarkers = [],
   focusTradeMarkers = false,
   preservePageScroll = false,
@@ -683,12 +686,13 @@ export function MarketChart({
   useEffect(() => {if(selectedStudy&&!indicators[selectedStudy])setSelectedStudy(null);}, [indicators,selectedStudy]);
   const [studySummaries, setStudySummaries] = useState<ReturnType<ChartStudyRenderer["summaries"]>>([]);
   const [paneBounds, setPaneBounds] = useState<Array<{ top: number; bottom: number } | null>>([]);
+  const paneBoundsRef = useRef(paneBounds);
   const isReplay = replayCandles !== undefined;
   const referenceFeed = isGlobalReferenceKey(instrument.instrumentKey);
   const externalFeed = externalCandles !== undefined || instrument.instrumentKey.startsWith("DELTA|") || referenceFeed;
   const historyRequestRef = useRef(historyRequest); historyRequestRef.current = historyRequest;
   const [historyMessage, setHistoryMessage] = useState("");
-  const [olderHistory, setOlderHistory] = useState<"idle" | "loading" | "error" | "end">("idle");
+  const [olderHistory, setOlderHistory] = useState<OlderHistoryStatus>("idle");
   const retryOlderHistory = useRef<() => void>(() => {});
   const dateArrowRef = useRef<Candle | null>(null);
   const [dateArrow, setDateArrow] = useState<{ x: number; y: number; size: number } | null>(null);
@@ -714,7 +718,10 @@ export function MarketChart({
   const replayFocusRef = useRef<{ time: number | null; mode: "pick" | "play" | null }>({ time: null, mode: null });
   const replayDrag = useRef<{ id: number; x: number; moved: boolean; original: number | null } | null>(null);
   const [replayMarkerX, setReplayMarkerX] = useState<number | null>(null);
-  const [priceCursor, setPriceCursor] = useState<{ scope: string; anchor: Anchor; y: number; width: number; precision: number } | null>(null);
+  const priceCursorRef = useRef<PriceCursorHandle>(null);
+  const touchGuideVisible = useRef(false);
+  const resetTouchCursor = useRef<(() => void) | null>(null);
+  function setPriceCursor(point: PriceCursorPoint | null) { priceCursorRef.current?.move(point); }
   const drawingCrosshairRef = useRef<HTMLDivElement>(null);
   const chartApi = useRef<IChartApi | null>(null);
   const candleSeries = useRef<ISeriesApi<SeriesType> | null>(null);
@@ -752,18 +759,13 @@ export function MarketChart({
   const crosshairVisibleRef = useRef(true);
   const [expandedEntry, setExpandedEntry] = useState("");
   const [hiddenBracket, setHiddenBracket] = useState("");
-  const [draftRisk, setDraftRisk] = useState<{ key: string; level: "target" | "stopLoss"; price: number } | null>(null);
-  const entryKey = `${instrument.instrumentKey}:${suppliedOrderTool?.enabled}:${suppliedOrderTool?.side}:${suppliedOrderTool?.entryPrice}:${suppliedOrderTool?.positionKey ?? ""}`;
-  const orderTool = suppliedOrderTool && draftRisk?.key === entryKey
-    ? { ...suppliedOrderTool, [draftRisk.level === "target" ? "targetPrice" : "stopLossPrice"]: draftRisk.price }
-    : suppliedOrderTool;
+  const [draftRisk, setDraftRisk] = useState<{ key: string; level: BracketLevel; price: number } | null>(null);
+  const entryKey = `${instrument.instrumentKey}:${timeframe}:${orderTool?.enabled}:${orderTool?.side}:${orderTool?.entryPrice}:${orderTool?.positionKey ?? ""}`;
   const branchesOpen = expandedEntry === entryKey;
   const orderToolRef = useRef(orderTool);
   const globalPriceFormatRef = useRef({ type: "price" as const, precision: 2, minMove: .01 });
   const externalTick = priceIncrement && priceIncrement > 0 ? priceIncrement : .01;
   globalPriceFormatRef.current = { type: "price", precision: Math.max(2, externalTick.toFixed(10).replace(/0+$/, "").split(".")[1]?.length ?? 0), minMove: externalTick };
-  const riskPointerStartRef = useRef(0);
-  const riskGestureKeyRef = useRef("");
   const tradeMarkersRef = useRef(tradeMarkers);
   const focusTradeMarkersRef = useRef(focusTradeMarkers);
   const tradeMarkerKeyRef = useRef("");
@@ -789,9 +791,7 @@ export function MarketChart({
   avwapEnabledRef.current = Boolean(indicators["anchored-vwap"] && !avwapConfig?.hidden && (!avwapConfig?.timeframes.length || avwapConfig.timeframes.includes(timeframe)));
   avwapAnchorRef.current = avwapAnchor;
   const tapGestureRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
-  const riskDragRef = useRef<"target" | "stopLoss" | null>(null);
-  const riskDragPriceRef = useRef(0);
-  const riskDragPriceRangeRef = useRef<{ from: number; to: number } | null>(null);
+  const riskDragRef = useRef<{ key: string; level: BracketLevel; pointerId: number; startY: number; lineY: number; autoScale: boolean; moved: boolean; frame: number; clientY: number; price: number | null } | null>(null);
   const orderToolEnabledRef = useRef(false);
   const [latestCandle, setLatestCandle] = useState<Candle | undefined>(() => initialData.at(-1));
   const [hoveredCandle, setHoveredCandle] = useState<{ scope: string; time: number | null } | null>(null);
@@ -900,10 +900,8 @@ export function MarketChart({
       setRiskCoordinates(null);
       return;
     }
-    const chartHeight = chartHost.current?.clientHeight ?? 0;
-    const legendSafeTop = 58;
-    const axisSafeBottom = Math.max(legendSafeTop, chartHeight - 28);
-    const visibleCoordinate = (coordinate: number | null) => coordinate !== null && coordinate >= legendSafeTop && coordinate <= axisSafeBottom
+    const paneHeight = chartApi.current?.paneSize(0).height ?? 0;
+    const visibleCoordinate = (coordinate: number | null) => coordinate !== null && coordinate >= 0 && coordinate < paneHeight
       ? coordinate
       : null;
     const nextCoordinates = {
@@ -1068,86 +1066,62 @@ export function MarketChart({
     return orderTool?.currency === "USD" ? formatRiskPnl(value) : compactPnl(value);
   }
 
-  function riskPriceFromPointer(event: ReactPointerEvent<HTMLDivElement>, level: "target" | "stopLoss") {
-    const host = chartHost.current;
-    const series = candleSeries.current;
-    const tool = orderToolRef.current;
-    if (!host || !series || !tool) return null;
-    const bounds = host.getBoundingClientRect();
-    const rawPrice = series.coordinateToPrice(Math.max(0, Math.min(bounds.height, event.clientY - bounds.top)));
-    if (rawPrice === null || !Number.isFinite(rawPrice)) return null;
-    if (tool.tickSize) {
-      // Global stops may lock in profit: validate against the current trigger, not entry.
-      const reference = tool.referencePrice ?? tool.entryPrice;
-      const above = tool.side === "BUY" ? level === "target" : level === "stopLoss";
-      const boundary = above ? (Math.floor(reference / tool.tickSize) + 1) * tool.tickSize : (Math.ceil(reference / tool.tickSize) - 1) * tool.tickSize;
-      const rounded = Math.round(rawPrice / tool.tickSize) * tool.tickSize;
-      return Number(Math.max(tool.tickSize, above ? Math.max(boundary, rounded) : Math.min(boundary, rounded)).toFixed(10));
-    }
-    const tick = Math.max(.05, tool.entryPrice * .0001);
-    if (tool.side === "BUY") {
-      return level === "target" ? Math.max(tool.entryPrice + tick, rawPrice) : Math.max(tick, Math.min(tool.entryPrice - tick, rawPrice));
-    }
-    return level === "target" ? Math.max(tick, Math.min(tool.entryPrice - tick, rawPrice)) : Math.max(tool.entryPrice + tick, rawPrice);
-  }
-
-  function beginRiskDrag(level: "target" | "stopLoss", event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.button !== 0) return;
-    riskDragRef.current = level;
-    riskGestureKeyRef.current = entryKey;
-    riskDragPriceRef.current = 0;
-    riskPointerStartRef.current = event.clientY;
-    const priceScale = chartApi.current?.priceScale("right");
-    riskDragPriceRangeRef.current = priceScale?.getVisibleRange() ?? null;
-    priceScale?.setAutoScale(false);
-    if (riskDragPriceRangeRef.current) priceScale?.setVisibleRange(riskDragPriceRangeRef.current);
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    chartApi.current?.applyOptions({ handleScroll: false, handleScale: false });
-    event.nativeEvent.stopImmediatePropagation?.();
+  function beginRiskDrag(level: BracketLevel, lineY: number, event: ReactPointerEvent<HTMLDivElement>) {
+    const scale = chartApi.current?.priceScale("right");
+    if (!scale || event.button !== 0 || riskDragRef.current) return;
+    const autoScale = scale.options().autoScale;
+    riskDragRef.current = { key: entryKey, level, pointerId: event.pointerId, startY: event.clientY, lineY, autoScale, moved: false, frame: 0, clientY: event.clientY, price: null };
+    if (autoScale) scale.setAutoScale(false);
+    event.currentTarget.setPointerCapture(event.pointerId);
     event.preventDefault();
     event.stopPropagation();
   }
 
-  function moveRiskDrag(level: "target" | "stopLoss", event: ReactPointerEvent<HTMLDivElement>) {
-    if (riskDragRef.current !== level) return;
-    if (Math.abs(event.clientY - riskPointerStartRef.current) < 4 && !riskDragPriceRef.current) return;
-    const price = riskPriceFromPointer(event, level);
-    if (price === null) return;
-    riskDragPriceRef.current = price;
-    setDraftRisk({ key: entryKey, level, price });
-    const frozenRange = riskDragPriceRangeRef.current;
-    if (frozenRange) {
-      const priceScale = chartApi.current?.priceScale("right");
-      priceScale?.setAutoScale(false);
-      priceScale?.setVisibleRange(frozenRange);
-    }
-    event.nativeEvent.stopImmediatePropagation?.();
-    event.preventDefault();
-    event.stopPropagation();
+  function riskPriceAt(clientY: number) {
+    const drag = riskDragRef.current;
+    const height = chartApi.current?.paneSize(0).height;
+    if (!drag || drag.key !== entryKey || !height || !orderTool?.enabled) return null;
+    const dy = clientY - drag.startY;
+    if (!drag.moved && Math.abs(dy) < 3) return null;
+    drag.moved = true;
+    const y = Math.max(0, Math.min(height - 1, drag.lineY + dy));
+    const raw = candleSeries.current?.coordinateToPrice(y);
+    return raw == null ? null : bracketPrice(raw, drag.level, orderTool);
   }
 
-  function endRiskDrag(level: "target" | "stopLoss", event: ReactPointerEvent<HTMLDivElement>) {
-    if (riskDragRef.current !== level) return;
-    const price = riskDragPriceRef.current;
+  function moveRiskDrag(level: BracketLevel, event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = riskDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    drag.clientY = event.clientY;
+    if (drag.frame) return;
+    drag.frame = requestAnimationFrame(() => {
+      drag.frame = 0;
+      if (drag !== riskDragRef.current) return;
+      const price = riskPriceAt(drag.clientY);
+      if (price === null || drag.price === price) return;
+      drag.price = price;
+      setDraftRisk({ key: drag.key, level, price });
+    });
+  }
+
+  function clearRiskDrag() {
+    const drag = riskDragRef.current;
+    if (!drag) return;
+    cancelAnimationFrame(drag.frame);
     riskDragRef.current = null;
-    chartApi.current?.applyOptions(chartInteractionOptions(activeToolRef.current === "cursor", preservePageScroll));
+    if (drag.autoScale) chartApi.current?.priceScale("right").setAutoScale(true);
     setDraftRisk(null);
-    if (event.type !== "pointercancel" && price > 0 && riskGestureKeyRef.current === entryKey) onOrderToolChange?.(level, price, true);
-    const frozenRange = riskDragPriceRangeRef.current;
-    if (frozenRange) {
-      const priceScale = chartApi.current?.priceScale("right");
-      priceScale?.setAutoScale(false);
-      priceScale?.setVisibleRange(frozenRange);
-    }
-    // Freeze the scale only for the gesture. The user regains normal chart
-    // scaling as soon as the handle is released.
-    riskDragPriceRangeRef.current = null;
-    chartApi.current?.priceScale("right").setAutoScale(true);
-    event.currentTarget.releasePointerCapture?.(event.pointerId);
-    event.nativeEvent.stopImmediatePropagation?.();
-    event.preventDefault();
-    event.stopPropagation();
   }
+
+  function endRiskDrag(level: BracketLevel, event: ReactPointerEvent<HTMLDivElement>) {
+    if (riskDragRef.current?.pointerId !== event.pointerId) return;
+    const price = event.type === "pointerup" ? riskPriceAt(event.clientY) : null;
+    clearRiskDrag();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (price !== null) onOrderToolChange?.(level, price, true);
+  }
+
+  useEffect(() => clearRiskDrag, [entryKey, hiddenBracket, candlesOnly]);
 
   function applyVisibleRange(data = dataRef.current) {
     const chart = chartApi.current;
@@ -1335,10 +1309,12 @@ export function MarketChart({
       if(previous.scaleMarginTop===settings.scaleMarginTop&&previous.scaleMarginBottom===settings.scaleMarginBottom)delete options.rightPriceScale.scaleMargins;
     }
     if(orderToolRef.current?.enabled&&options.rightPriceScale?.scaleMargins)options.rightPriceScale.scaleMargins={top:Math.max(.24,settings.scaleMarginTop/100),bottom:Math.max(.15,settings.scaleMarginBottom/100)};
-    if(riskDragPriceRangeRef.current&&options.rightPriceScale)options.rightPriceScale.autoScale=false;
+    if(riskDragRef.current&&options.rightPriceScale)options.rightPriceScale.autoScale=false;
     // A comparison in percentage mode owns the main scale until it is removed.
     if(compareForcedPercentRef.current&&options.rightPriceScale)delete options.rightPriceScale.mode;
     if(pointTool&&options.crosshair){if(options.crosshair.vertLine)options.crosshair.vertLine.visible=false;if(options.crosshair.horzLine)options.crosshair.horzLine.visible=false;}
+    if (!settings.crosshairVisible) resetTouchCursor.current?.();
+    if (touchGuideVisible.current && options.crosshair?.vertLine) options.crosshair.vertLine.visible = false;
     chart.applyOptions(options);
     gridVisibleRef.current=settings.horizontalGrid||settings.verticalGrid;crosshairVisibleRef.current=settings.crosshairVisible;
     if(!settings.crosshairVisible)setPriceCursor(null);
@@ -1437,10 +1413,10 @@ export function MarketChart({
     }
   }
 
-  function addCrosshairPriceLine() {
+  function addCrosshairPriceLine(anchor: Anchor) {
     const manager = drawingManager.current, registry = drawingRegistry.current;
-    if (!priceCursor || priceCursor.scope !== `${instrument.instrumentKey}:${timeframe}` || !manager || !registry || lockedRef.current || hiddenRef.current || normalizeTool(activeToolRef.current)) return;
-    const line = registry.createDrawing('horizontal-line', crypto.randomUUID(), [{ ...priceCursor.anchor }], toolStyle('horizontal-line'), { visible: true, locked: false, anchorTimeOffset: usesIntradayAxisShift(timeframe) ? IST_OFFSET_SECONDS : 0 } as DrawingOptions);
+    if (!manager || !registry || lockedRef.current || hiddenRef.current || normalizeTool(activeToolRef.current)) return;
+    const line = registry.createDrawing('horizontal-line', crypto.randomUUID(), [{ ...anchor }], toolStyle('horizontal-line'), { visible: true, locked: false, anchorTimeOffset: usesIntradayAxisShift(timeframe) ? IST_OFFSET_SECONDS : 0 } as DrawingOptions);
     if (!line) return;
     manager.addDrawing(line);
     persistDrawings(true);
@@ -1658,26 +1634,20 @@ export function MarketChart({
     const enabled = Boolean(orderTool?.enabled);
     const wasEnabled = orderToolEnabledRef.current;
     orderToolEnabledRef.current = enabled;
-    const frozenRange = riskDragPriceRangeRef.current;
     const preferredMargins={top:desktopSettingsRef.current.scaleMarginTop/100,bottom:desktopSettingsRef.current.scaleMarginBottom/100};
     priceScale?.applyOptions({
-      autoScale: frozenRange ? false : undefined,
       scaleMargins: enabled
         ? { top: Math.max(.24,preferredMargins.top), bottom: Math.max(.15,preferredMargins.bottom) }
         : preferredMargins,
     });
     if (!enabled) {
-      riskDragPriceRangeRef.current = null;
       // The unused entry price follows LTP. It must not reset a user's manual
       // price scale on every tick when there is no open position.
       if (wasEnabled && !viewportInteractedRef.current) {
         priceScale?.setAutoScale(true);
         applyInitialVisibleRange();
       }
-    } else if (frozenRange) {
-      priceScale?.setAutoScale(false);
-      priceScale?.setVisibleRange(frozenRange);
-    } else if (!wasEnabled && !viewportInteractedRef.current) {
+    } else if (!wasEnabled && !viewportInteractedRef.current && !riskDragRef.current) {
       priceScale?.setAutoScale(true);
       applyInitialVisibleRange();
     }
@@ -1746,6 +1716,7 @@ export function MarketChart({
 
   useEffect(() => {
     activeToolRef.current = activeTool;
+    resetTouchCursor.current?.();
     setSelectedStudy(null);
     lastStudyTap.current = null;
     if (studyDraftRef.current) {
@@ -1846,6 +1817,7 @@ export function MarketChart({
     }
     if (chartAction.type === "toggle-crosshair") {
       crosshairVisibleRef.current = !crosshairVisibleRef.current;
+      resetTouchCursor.current?.();
       setPriceCursor(null);
       chart.applyOptions({ crosshair: { vertLine: { visible: crosshairVisibleRef.current }, horzLine: { visible: crosshairVisibleRef.current } } });
     }
@@ -1941,7 +1913,7 @@ export function MarketChart({
       });
       // Programmatic clears do not emit a crosshair event in Lightweight Charts.
       const clearCrosshairPosition = chart.clearCrosshairPosition.bind(chart);
-      chart.clearCrosshairPosition = () => { setPriceCursor(null); clearCrosshairPosition(); };
+      chart.clearCrosshairPosition = () => { resetTouchCursor.current?.(); setPriceCursor(null); clearCrosshairPosition(); };
       const style = chartStyleRef.current;
       const kind = styleSeriesKind(style);
       const shared = {
@@ -2121,6 +2093,26 @@ export function MarketChart({
       let keepCursorAfterTouch = false;
       let retainedTouchCursor: { x: number; y: number; pane: number } | null = null;
       let retainedCursorFrame: number | null = null;
+      let touchMoveFrame = 0;
+      let pendingFinger: { x: number; y: number } | null = null;
+      let pinned = false;
+      const useTouchGuide = (visible: boolean) => {
+        if (touchGuideVisible.current === visible) return;
+        touchGuideVisible.current = visible;
+        chart.applyOptions({ crosshair: { vertLine: {
+          visible: !visible && crosshairVisibleRef.current && !normalizeTool(activeToolRef.current),
+          labelVisible: !visible,
+        } } });
+      };
+      resetTouchCursor.current = () => {
+        if (retainedCursorFrame !== null) cancelAnimationFrame(retainedCursorFrame);
+        cancelAnimationFrame(touchMoveFrame);
+        retainedCursorFrame = null; touchMoveFrame = 0; pendingFinger = null;
+        pinned = false; cursorGesture = null; cursorPoint = null; retainedTouchCursor = null;
+        keepCursorAfterTouch = false; touchPointerStart = null;
+        useTouchGuide(false);
+        setPriceCursor(null);
+      };
       // Native tracking belongs to one pane. End that tracking on release,
       // then retain our cross-pane cursor through the public chart API.
       chart.applyOptions({ trackingMode: { exitMode: TrackingModeExitMode.OnTouchEnd } });
@@ -2131,6 +2123,10 @@ export function MarketChart({
         return match ? match[0] : "#8054da";
       };
       const rsiBundle = () => studyRenderer.current?.bundles.find((bundle) => bundle.id === "rsi");
+      const moveStudyReadout = (y: number, value: number, studyId: string) => {
+        const text = formatStudyValue(value), color = rsiCursorColor(studyId);
+        setStudyCursor(current => current && current.text === text && current.color === color && current.y === y ? current : { y, text, color });
+      };
       const setRsiLastVisible = (visible: boolean) => {
         const bundle = rsiBundle();
         const line = studyPaneSeries(bundle);
@@ -2165,19 +2161,32 @@ export function MarketChart({
         for (let index = 0; index < paneIndex && index < panes.length; index += 1) top += panes[index]?.getHeight() ?? 0;
         return { studyId: bundle.id, value, y: top + localY };
       };
-      const moveTrackedCursor = (point: { x: number; y: number; pane: number }) => {
+      const moveTrackedCursor = (point: { x: number; y: number; pane: number }, touch = false) => {
         const bundle = studyRenderer.current?.bundles.find(item => item.pane === point.pane && studyPaneSeries(item));
         const line = point.pane === 0 ? series : studyPaneSeries(bundle);
-        let top = 0;
-        for (let i = 0; i < point.pane; i += 1) top += chart.panes()[i]?.getHeight() ?? 0;
-        const time = chart.timeScale().coordinateToTime(point.x), raw = line?.coordinateToPrice(point.y - top);
+        const top = paneBoundsRef.current[point.pane]?.top ?? 0;
+        const scale = chart.timeScale();
+        const barTime = scale.coordinateToTime(point.x);
+        const logical = scale.coordinateToLogical(point.x);
+        // In the empty margin the horizontal price is still meaningful. Anchor the
+        // price action to the nearest end of the series and omit its date label.
+        const edge = logical !== null && logical < 0 ? dataRef.current[0] : dataRef.current.at(-1);
+        const time = barTime ?? (touch && edge ? chartTimeFromEpoch(edge.time, timeframe) : null);
+        const raw = line?.coordinateToPrice(point.y - top);
         if (!line || time === null || raw == null || !Number.isFinite(raw)) return;
-        const logical = chart.timeScale().coordinateToLogical(point.x);
-        const rsi = rsiBundle(), datum = logical === null ? null : rsi?.series[0]?.dataByIndex(Math.round(logical), MismatchDirection.NearestLeft);
+        const rsi = rsiBundle(), datum = logical === null || barTime === null ? null : rsi?.series[0]?.dataByIndex(Math.round(logical), MismatchDirection.NearestLeft);
         const rsiValue = datum && 'value' in datum && typeof datum.value === 'number' ? datum.value : null;
         const value = bundle?.id === 'rsi' && rsiValue !== null ? rsiValue : raw;
+        const free = touch && point.pane === 0 && crosshairVisibleRef.current && !normalizeTool(activeToolRef.current);
+        useTouchGuide(free);
         chart.setCrosshairPosition(value, time, line);
-        if (!normalizeTool(activeToolRef.current)) setPriceCursor(crosshairVisibleRef.current && point.pane === 0 ? { scope: `${instrument.instrumentKey}:${timeframe}`, anchor: { time, price: value }, y: line.priceToCoordinate(value) ?? point.y, width: chart.priceScale('right').width(), precision: externalFeed ? globalPriceFormatRef.current.precision : 2 } : null);
+        const vertical = chart.options().crosshair.vertLine;
+        if (!normalizeTool(activeToolRef.current)) setPriceCursor(crosshairVisibleRef.current && point.pane === 0 ? {
+          scope: `${instrument.instrumentKey}:${timeframe}`, anchor: { time, price: value }, y: point.y,
+          width: chart.priceScale("right").width(), precision: externalFeed ? globalPriceFormatRef.current.precision : 2,
+          guide: free ? { x: point.x, plotWidth: scale.width(), axisHeight: scale.height(), time: barTime, color: vertical.color,
+            background: vertical.labelBackgroundColor, style: vertical.style === lwc.LineStyle.Solid ? "solid" : vertical.style === lwc.LineStyle.Dotted ? "dotted" : "dashed" } : undefined,
+        } : null);
         cursorPoint = point;
         studyAimRef.current = bundle ? { studyId: bundle.id, time: Number(time), value, x: point.x, y: top + (line.priceToCoordinate(value) ?? point.y - top) } : null;
         if (point.pane === 0) lastCrosshairAnchorRef.current = { time, price: value };
@@ -2185,21 +2194,22 @@ export function MarketChart({
         const rsiReadout = (point.pane === 0 || bundle?.id === 'rsi') && rsiValue !== null && !!rsi;
         setRsiLastVisible(!rsiReadout);
         if (rsiReadout && rsi) {
-          let rsiTop = 0;
-          for (let i = 0; i < rsi.pane; i += 1) rsiTop += chart.panes()[i]?.getHeight() ?? 0;
+          const rsiTop = paneBoundsRef.current[rsi.pane]?.top ?? 0;
           const y = rsi.series[0]?.priceToCoordinate(rsiValue!);
-          setStudyCursor(y == null ? null : { y: rsiTop + y, text: formatStudyValue(rsiValue!), color: rsiCursorColor('rsi') });
-        } else setStudyCursor(bundle ? { y: point.y, text: formatStudyValue(value), color: rsiCursorColor(bundle.id) } : null);
-        const stamp = typeof time === 'number' ? time - (usesIntradayAxisShift(timeframe) ? IST_OFFSET_SECONDS : 0) : null;
+          if (y != null) moveStudyReadout(rsiTop + y, rsiValue!, "rsi");
+          else setStudyCursor(null);
+        } else if (bundle) moveStudyReadout(point.y, value, bundle.id);
+        else setStudyCursor(null);
+        const stamp = typeof barTime === 'number' ? barTime - (usesIntradayAxisShift(timeframe) ? IST_OFFSET_SECONDS : 0) : null;
         setHoveredCandle(previous => previous?.scope === legendScope && previous.time === stamp ? previous : { scope: legendScope, time: stamp });
         if (replayRef.current.selecting && stamp !== null) replayRef.current.onPreview?.(stamp);
       };
       crosshairMove = (event) => {
+        if (pinned || cursorGesture || (followPane >= 0 && event.paneIndex !== followPane)) return;
         if (crosshairVisibleRef.current && event.point && event.paneIndex === 0 && event.time !== undefined && !normalizeTool(activeToolRef.current)) {
           const price = series.coordinateToPrice(event.point.y);
           if (price !== null && Number.isFinite(price) && event.point.y >= 0 && event.point.y < chart.panes()[0].getHeight()) setPriceCursor({ scope: `${instrument.instrumentKey}:${timeframe}`, anchor: { time: event.time, price }, y: event.point.y, width: chart.priceScale('right').width(), precision: externalFeed ? globalPriceFormatRef.current.precision : 2 });
         } else setPriceCursor(null);
-        if (followPane >= 0 && event.paneIndex !== followPane) return;
         if(studyGestureRef.current || (normalizeTool(activeToolRef.current)&&studyAimRef.current))return;
         if (!normalizeTool(activeToolRef.current)) {
           if (event.point && event.paneIndex !== undefined) {
@@ -2208,8 +2218,10 @@ export function MarketChart({
             cursorPoint = { x: event.point.x, y: top + event.point.y, pane: event.paneIndex };
             // A native long press starts tracking. Preserve the finger-to-cursor
             // offset so crossing a pane boundary never jumps under the finger.
-            if (touchPointerStart && !cursorGesture && !pinching && event.sourceEvent) {
+            if (touchPointerStart && !pinching && event.sourceEvent && crosshairVisibleRef.current) {
               cursorGesture = { ...touchPointerStart, origin: { ...cursorPoint }, moved: false, existing: false };
+              moveTrackedCursor(cursorPoint, true);
+              return;
             }
           } else cursorPoint = null;
         }
@@ -2459,12 +2471,25 @@ export function MarketChart({
       };
       // Lightweight Charts owns separator drags, including when a crosshair or drawing tool is active.
       const onPaneDivider = (event: Event) => event.target instanceof HTMLElement && event.target.style.cursor === "row-resize";
+      const paintTouchMove = () => {
+        touchMoveFrame = 0;
+        const finger = pendingFinger, gesture = cursorGesture;
+        pendingFinger = null;
+        if (!finger || !gesture || pinching) return;
+        const bounds = paneBoundsRef.current;
+        const bottom = bounds.at(-1)?.bottom ?? chart.paneSize(0).height;
+        const x = Math.max(0, Math.min(chart.timeScale().width() - 1, gesture.origin.x + finger.x - gesture.x));
+        const y = Math.max(0, Math.min(bottom - 1, gesture.origin.y + finger.y - gesture.y));
+        const pane = bounds.findIndex(rect => rect && y < rect.bottom);
+        followPane = Math.max(0, pane);
+        moveTrackedCursor({ x, y, pane: followPane }, true);
+      };
       const onPointerDown = (event: PointerEvent) => {
         if (event.button !== 0 || onPaneDivider(event)) return;
         if (hiddenRef.current && normalizeTool(activeToolRef.current)) return;
         pointers.add(event.pointerId);
         if (pointers.size > 1) {
-          cursorGesture = null; touchPointerStart = null; keepCursorAfterTouch = false;
+          chart.clearCrosshairPosition();
           setSelectedStudy(null);lastStudyTap.current=null;
           viewportInteractedRef.current = true;
           pinching = true;
@@ -2489,9 +2514,13 @@ export function MarketChart({
           return;
         }
         if (!tool && event.pointerType === "touch") {
-          touchPointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+          if (retainedCursorFrame !== null) { cancelAnimationFrame(retainedCursorFrame); retainedCursorFrame = null; }
+          const box = host.getBoundingClientRect();
+          const inPlot = event.clientX - box.left < chart.timeScale().width() && event.clientY - box.top < box.height - chart.timeScale().height();
+          if (!inPlot && pinned) chart.clearCrosshairPosition();
+          touchPointerStart = inPlot ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
           keepCursorAfterTouch = false;
-          cursorGesture = cursorPoint ? { ...touchPointerStart, origin: { ...cursorPoint }, moved: false, existing: true } : null;
+          cursorGesture = pinned && cursorPoint && touchPointerStart ? { ...touchPointerStart, origin: { ...cursorPoint }, moved: false, existing: true } : null;
         }
         const study = studyAt(event);
         if (tool && STUDY_LINE_TOOLS.has(tool) && (studyAimRef.current||study)) {
@@ -2537,7 +2566,8 @@ export function MarketChart({
 
       const onPointerMove = (event: PointerEvent) => {
         if (onPaneDivider(event) && !pointers.has(event.pointerId)) return;
-        scheduleOverlayRefresh();
+        if (event.pointerType === "mouse" && pinned) resetTouchCursor.current?.();
+        if (pointers.has(event.pointerId) && !cursorGesture) scheduleOverlayRefresh();
         if (pinching) return;
         if(studyEdit?.pointerId===event.pointerId) {
           const hit=studyAt(event),edit=studyEdit;
@@ -2593,7 +2623,7 @@ export function MarketChart({
         if (tap?.pointerId === event.pointerId && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 8) {
           tap.moved = true;
           setSelectedStudy(null);lastStudyTap.current=null;
-          viewportInteractedRef.current = true;
+          if (!cursorGesture) viewportInteractedRef.current = true;
         }
         const draftStudy = studyDraftRef.current;
         if (draftStudy && !STUDY_LINE_TOOLS.has(normalizeTool(activeToolRef.current)??'')) {
@@ -2647,24 +2677,23 @@ export function MarketChart({
           return;
         }
         const tool = normalizeTool(activeToolRef.current);
-        if (!tool && !studyEdit && pointers.has(event.pointerId) && (event.pointerType !== "touch" || cursorGesture?.id === event.pointerId)) {
+        if (!tool && !studyEdit && cursorGesture?.id === event.pointerId) {
+          const samples = event.getCoalescedEvents?.();
+          const last = samples?.at(-1) ?? event;
+          if (Math.hypot(last.clientX - cursorGesture.x, last.clientY - cursorGesture.y) > 3) cursorGesture.moved = true;
+          pendingFinger = { x: last.clientX, y: last.clientY };
+          if (!touchMoveFrame) touchMoveFrame = requestAnimationFrame(paintTouchMove);
+          event.stopPropagation();
+          return;
+        }
+        if (!tool && !studyEdit && pointers.has(event.pointerId) && event.pointerType !== "touch") {
           const bounds = host.getBoundingClientRect();
-          const tracking = cursorGesture?.id === event.pointerId ? cursorGesture : null;
-          if (tracking && Math.hypot(event.clientX - tracking.x, event.clientY - tracking.y) > 6) tracking.moved = true;
-          const width = chart.timeScale().width();
-          const panes = chart.panes();
-          const x = tracking ? Math.max(0, Math.min(width - 1, tracking.origin.x + event.clientX - tracking.x)) : event.clientX - bounds.left;
-          const globalY = tracking ? Math.max(0, Math.min(panes.reduce((height, pane) => height + pane.getHeight(), 0) - 1, tracking.origin.y + event.clientY - tracking.y)) : event.clientY - bounds.top;
-          const clientY = bounds.top + globalY;
-          const hit = x >= 0 && x <= width ? panes.findIndex((pane) => {
-            const rect = pane.getHTMLElement()?.getBoundingClientRect();
-            return Boolean(rect && clientY >= rect.top && clientY < rect.bottom);
-          }) : -1;
+          const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
+          const hit = x >= 0 && x < chart.timeScale().width() ? paneBoundsRef.current.findIndex(rect => rect && y >= rect.top && y < rect.bottom) : -1;
           followPane = hit;
-          if (crosshairOwner < 0) crosshairOwner = tracking?.origin.pane ?? hit;
-          if (hit >= 0 && hit !== crosshairOwner) event.stopPropagation();
-          if (hit >= 0) moveTrackedCursor({ x, y: globalY, pane: hit });
-          if (hit > 0) event.stopPropagation();
+          if (crosshairOwner < 0) crosshairOwner = hit;
+          if (hit >= 0) moveTrackedCursor({ x, y, pane: hit });
+          if (hit > 0 || (hit >= 0 && hit !== crosshairOwner)) event.stopPropagation();
         }
         if (tool && !CONTINUOUS_TOOLS.has(tool)) {
           if (event.pointerType === "mouse") {
@@ -2700,7 +2729,12 @@ export function MarketChart({
         if (onPaneDivider(event) && !pointers.has(event.pointerId)) return;
         scheduleOverlayRefresh();
         if (cursorGesture?.id === event.pointerId) {
+          cancelAnimationFrame(touchMoveFrame);
+          if (event.type === "pointerup" && cursorGesture.moved) pendingFinger = { x: event.clientX, y: event.clientY };
+          if (event.type === "pointerup") paintTouchMove();
+          if (tapGestureRef.current) tapGestureRef.current.moved = true;
           keepCursorAfterTouch = (cursorGesture.moved || !cursorGesture.existing) && event.type !== "pointercancel";
+          pinned = keepCursorAfterTouch;
           retainedTouchCursor = keepCursorAfterTouch && cursorPoint ? { ...cursorPoint } : null;
           if (!keepCursorAfterTouch) {
             chart.clearCrosshairPosition(); setPriceCursor(null); cursorPoint = null; studyAimRef.current = null;
@@ -2830,7 +2864,7 @@ export function MarketChart({
       // Stop browser page magnification inside the canvas; the chart still receives the pinch.
       const containChartTouch = (event: TouchEvent) => {
         if (onPaneDivider(event)) return;
-        if (event.type === "touchmove" && cursorGesture?.moved && !pinching) {
+        if (event.type === "touchmove" && cursorGesture && !pinching) {
           // The old pane's native touch handler otherwise repaints its cursor
           // after our pointer handler has already moved it to the new pane.
           event.preventDefault(); event.stopPropagation(); return;
@@ -2846,7 +2880,7 @@ export function MarketChart({
         if (retained) retainedCursorFrame = requestAnimationFrame(() => {
           retainedCursorFrame = null;
           if (!host.isConnected || normalizeTool(activeToolRef.current)) return;
-          moveTrackedCursor(retained);
+          if (pinned) moveTrackedCursor(retained, true);
         });
       };
       // Native mouse hover must not move the crosshair to the confirmation-click location either.
@@ -2882,6 +2916,9 @@ export function MarketChart({
       });
       (host as HTMLDivElement & { __papertradeCleanup?: () => void }).__papertradeCleanup = () => {
         if (retainedCursorFrame !== null) cancelAnimationFrame(retainedCursorFrame);
+        cancelAnimationFrame(touchMoveFrame);
+        resetTouchCursor.current = null;
+        touchGuideVisible.current = false;
         host.removeEventListener("pointerdown", onPointerDown, true);
         host.removeEventListener("pointermove", onPointerMove, true);
         host.removeEventListener("pointerup", onPointerUp, true);
@@ -2960,8 +2997,9 @@ export function MarketChart({
       window.cancelAnimationFrame(overlayFrameRef.current);
       overlayFrameRef.current = 0;
       chartApi.current = null;
+      if (riskDragRef.current) cancelAnimationFrame(riskDragRef.current.frame);
       riskDragRef.current = null;
-      riskDragPriceRangeRef.current = null;
+      setDraftRisk(null);
       orderToolEnabledRef.current = false;
       candleSeries.current = null;
       hlcSeries.current = null;
@@ -2986,6 +3024,7 @@ export function MarketChart({
         const rect = pane.getHTMLElement()?.getBoundingClientRect();
         return rect ? { top: rect.top - origin, bottom: rect.bottom - origin } : null;
       });
+      paneBoundsRef.current = bounds;
       setPaneBounds(previous => previous.length === bounds.length && bounds.every((pane, i) =>
         pane?.top === previous[i]?.top && pane?.bottom === previous[i]?.bottom) ? previous : bounds);
     };
@@ -3296,13 +3335,19 @@ export function MarketChart({
     const controller = new AbortController();
     let timer = 0, busy = false, ended = false, failed = false, cursor: number | null = null;
     let emptyPages = 0;
+    let status: OlderHistoryStatus = "idle";
+    const showAtHistoryEdge = () => {
+      const range = chart.timeScale().getVisibleLogicalRange();
+      setOlderHistory(viewportInteractedRef.current && range && range.from <= 2 ? status : "idle");
+    };
     const load = async () => {
       const range = chart.timeScale().getVisibleLogicalRange();
       if (busy || ended || failed || !range || !dataRef.current.length) return;
       const needsWarmup = averageWarmup > 0 && range.from < averageWarmup;
       if (!needsWarmup && (range.from > 40 || !viewportInteractedRef.current)) return;
       busy = true;
-      setOlderHistory("loading");
+      status = "loading";
+      showAtHistoryEdge();
       const before = Math.min(cursor ?? Infinity, Number(dataRef.current[0].time));
       try {
         const response = await fetch(`${comparisonRequest(instrument.instrumentKey, timeframe)}&before=${before}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]), cache: "no-store" });
@@ -3329,15 +3374,17 @@ export function MarketChart({
         // Sparse instruments can have empty weeks. Pause after three pages,
         // with an explicit retry, rather than looping through years of gaps.
         failed = !ended && emptyPages >= 3;
-        setOlderHistory(ended ? "end" : failed ? "error" : "idle");
+        status = ended ? "end" : failed ? "gap" : "idle";
+        showAtHistoryEdge();
       } catch {
-        if (!controller.signal.aborted) { failed = true; setOlderHistory("error"); }
+        if (!controller.signal.aborted) { failed = true; status = "error"; showAtHistoryEdge(); }
       } finally {
         busy = false;
         if (!controller.signal.aborted && !failed && !ended) schedule();
       }
     };
     const schedule = () => {
+      showAtHistoryEdge();
       window.clearTimeout(timer);
       if (!busy && !failed && !ended) timer = window.setTimeout(() => void load(), 160);
     };
@@ -3695,6 +3742,23 @@ export function MarketChart({
     overlay?.update(candles, anchor);
   }, [indicators, studySettings, avwapAnchor, latestCandle, timeframe, chartGeneration, chartStyle]);
 
+  const bracketHeight = chartApi.current?.paneSize(0).height ?? 0;
+  const bracketLines = { entry: riskCoordinates?.entry ?? null, target: riskCoordinates?.target ?? null, stopLoss: riskCoordinates?.stopLoss ?? null };
+  const preview = draftRisk?.key === entryKey ? draftRisk : null;
+  const bracketLevels = ["target", "stopLoss"] as const;
+  for (const level of bracketLevels) {
+    if (!orderTool?.enabled || hiddenBracket === entryKey) bracketLines[level] = null;
+    else if (preview?.level === level) bracketLines[level] = candleSeries.current?.priceToCoordinate(preview.price) ?? null;
+    else if (!(orderTool[level === "target" ? "targetPrice" : "stopLossPrice"] > 0)) {
+      const above = (orderTool.side === "BUY") === (level === "target");
+      bracketLines[level] = branchesOpen && bracketLines.entry !== null
+        ? Math.max(0, Math.min(bracketHeight - 1, bracketLines.entry + (above ? -48 : 48))) : null;
+    }
+  }
+  const bracketLabels = bracketLabelPositions(bracketLines, bracketHeight);
+  const bracketStyle = (level: BracketLevel | "entry") => ({
+    top: bracketLines[level], "--bracket-offset": `${bracketLabels[level]! - bracketLines[level]!}px`,
+  } as CSSProperties);
   const activeStudies = STUDIES.filter(s => s.id !== "smc" && s.id !== "patterns" && indicators[s.id]);
   const indicatorLegend = (activeStudies.length || indicators.patterns || !candlesOnly) ? <div className={indicatorHost !== undefined ? "chart-indicator-strip" : "indicator-legend lightweight-indicator-legend"}>
     {desktopTools&&!candlesOnly&&<span className="desktop-chart-tools"><button type="button" className="indicator-strip-control" aria-label="Chart settings" title="Chart settings" onClick={()=>setChartSettingsOpen(true)}><Settings2 size={14}/>Settings</button><button type="button" className="indicator-strip-control" aria-label="Data window" aria-pressed={dataWindowOpen} title="Inspect candle data" onClick={()=>setDataWindowOpen(value=>!value)}><TableProperties size={14}/></button><button type="button" className="indicator-strip-control" aria-label="Object tree" title="Manage chart drawings" onClick={()=>setLocalObjectsOpen(true)}><ListTree size={14}/></button></span>}
@@ -3709,14 +3773,15 @@ export function MarketChart({
       {desktopTools&&chartSettingsOpen&&<DesktopChartSettingsDialog palette={currentCanvasPalette()} onClose={()=>setChartSettingsOpen(false)} theme={chartTheme} symbol={instrument.symbol} chartStyle={chartStyle}/>}
       <div className="price-chart-wrap lightweight-chart-wrap" onPointerLeave={event => { if (event.pointerType !== 'touch') setPriceCursor(null); }}>
         <div ref={chartHost} className="price-chart lightweight-chart" aria-label="Interactive TradingView Lightweight Charts candlestick chart" />
-        {priceCursor?.scope === `${instrument.instrumentKey}:${timeframe}` && !normalizeTool(activeTool) && !hiddenDrawings && !lockedDrawings && !candlesOnly && <div className="chart-price-plus" style={{ top: priceCursor.y, width: priceCursor.width + 18 }}>
-          <button type="button" aria-label={`Add horizontal line at ${priceCursor.anchor.price.toFixed(priceCursor.precision)}`} title="Add horizontal line at this price" onPointerDown={event => { event.preventDefault(); event.stopPropagation(); }} onClick={event => { event.stopPropagation(); addCrosshairPriceLine(); }}>+</button>
-          <span>{priceCursor.anchor.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-        </div>}
+        {!normalizeTool(activeTool) && <ChartPriceCursor ref={priceCursorRef} scope={`${instrument.instrumentKey}:${timeframe}`}
+          showAction={!hiddenDrawings && !lockedDrawings && !candlesOnly} formatTime={time => chartDisplayTime(time, timeframe)} onAdd={addCrosshairPriceLine}/>}
         {sessionShades.map((shade) => <div key={shade.key} className="chart-session-shade" style={{ left: shade.left, width: shade.width, background: shade.color }} />)}
         {sessionShades.flatMap((shade) => shade.edges.map((edge) => <span key={`${shade.key}-${edge.label}-${edge.x}`} className="chart-session-edge" style={{ left: edge.x }}>{edge.label}</span>))}
         {dateArrow && <div className="chart-date-arrow" style={{ left: dateArrow.x, top: Math.max(20, dateArrow.y - dateArrow.size - 3), fontSize: dateArrow.size }} aria-label="Selected date candle">↓</div>}
-        {olderHistory !== "idle" && !historyMessage && paneBounds[0] && <div className="chart-older-history" style={{ top: paneBounds[0].bottom - 4 }} role="status">{olderHistory === "loading" ? "Loading older candles…" : olderHistory === "end" ? "Start of available history" : <button type="button" onClick={() => retryOlderHistory.current()}>Load older candles · Retry</button>}</div>}
+        {olderHistory !== "idle" && !historyMessage && paneBounds[0] && <div className="chart-older-history" style={{ top: paneBounds[0].bottom - 4 }} role="status">
+          {olderHistory === "loading" ? "Loading older candles…" : olderHistory === "end" ? "Start of available history" : olderHistory === "gap" ? "No candles in this period" : "Older candles unavailable"}
+          {(olderHistory === "error" || olderHistory === "gap") && <button type="button" aria-label={olderHistory === "gap" ? "Search earlier history" : "Retry loading older candles"} onClick={() => retryOlderHistory.current()}>{olderHistory === "gap" ? "Look further back" : "Retry"}</button>}
+        </div>}
         {historyMessage && <div className="chart-history-message" role="status">{historyMessage}</div>}
         {compareLabels.map((label) => <div key={label.key} className={`compare-axis-label ${label.side}`} style={{ top: label.y, color: label.color }} aria-label={`${label.text} comparison value`}>{label.text}</div>)}
         {volumeOverlay && <button type="button" className="volume-overlay-heading" style={{top:volumeOverlay.headingTop}} onClick={e=>activateStudyRef.current('volume',e.clientX,e.clientY)}><span>{studyTitle('volume',studySettings.volume??studyDefaults('volume'))}</span><b className="volume-overlay-value" style={{color:volumeOverlay.color}}>{new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format(volumeOverlay.value)}</b></button>}
@@ -3882,43 +3947,50 @@ export function MarketChart({
             </svg>
           </div>
         ))}
-        {!candlesOnly && orderTool?.enabled && riskCoordinates && (
-          <div className={`chart-risk-tool chart-bracket-tool ${orderTool.side.toLowerCase()} ${hiddenBracket === entryKey ? "bracket-hidden" : ""}`} style={{ right: priceScaleWidth, bottom: "auto", height: chartApi.current?.paneSize(0).height ?? 0 }} aria-label="Position target and stop-loss controls">
-            {riskCoordinates.entry !== null && <div className="risk-line risk-entry-line" style={{ top: riskCoordinates.entry }}>
+        {!candlesOnly && orderTool?.enabled && riskCoordinates && bracketHeight > 0 && (
+          <div className={`chart-risk-tool chart-bracket-tool ${orderTool.side.toLowerCase()} ${hiddenBracket === entryKey ? "bracket-hidden" : ""}`} style={{ right: priceScaleWidth, bottom: "auto", height: bracketHeight }} aria-label="Position target and stop-loss controls">
+            {bracketLines.entry !== null && <div className="risk-line risk-entry-line" style={bracketStyle("entry")}>
               <div className="bracket-pill">
                 <button type="button" aria-pressed={hiddenBracket === entryKey} aria-label={hiddenBracket === entryKey ? "Show position" : "Hide position"} title={hiddenBracket === entryKey ? "Show position" : "Hide position"} onClick={() => setHiddenBracket(hiddenBracket === entryKey ? "" : entryKey)}>{hiddenBracket === entryKey ? <EyeOff size={11} /> : <Eye size={11} />}</button>
-                {hiddenBracket !== entryKey && <button type="button" aria-expanded={branchesOpen} aria-label="Position quantity" onClick={() => setExpandedEntry(branchesOpen ? "" : entryKey)}>{orderTool.quantity}</button>}
-                {hiddenBracket !== entryKey && <button type="button" aria-expanded={branchesOpen} aria-label="Position profit and loss" onClick={() => setExpandedEntry(branchesOpen ? "" : entryKey)}>{compactRiskPnl(orderTool.livePnl ?? orderToolPnl(orderTool, latestCandle?.close ?? orderTool.entryPrice))}</button>}
+                {hiddenBracket !== entryKey && <button className="bracket-entry-details" type="button" aria-expanded={branchesOpen} title="Set take profit and stop loss" onClick={() => setExpandedEntry(branchesOpen ? "" : entryKey)}>
+                  <span>{orderTool.quantity}</span><span>{compactRiskPnl(orderTool.livePnl ?? orderToolPnl(orderTool, latestCandle?.close ?? orderTool.entryPrice))}</span><b>TP/SL</b>
+                </button>}
                 {onOrderToolExit && <button type="button" aria-label="Close trade" title="Close trade" onClick={onOrderToolExit}><span aria-hidden="true">×</span></button>}
               </div>
             </div>}
-            {hiddenBracket !== entryKey && (["target", "stopLoss"] as const).map((level) => {
-              const price = level === "target" ? orderTool.targetPrice : orderTool.stopLossPrice;
-              const coordinate = draftRisk?.key === entryKey && draftRisk.level === level
-                ? candleSeries.current?.priceToCoordinate(price) ?? riskCoordinates[level]
-                : riskCoordinates[level];
-              const unset = !(price > 0);
-              if (unset && !branchesOpen) return null;
-              const direction = (orderTool.side === "BUY" ? -1 : 1) * (level === "target" ? 1 : -1);
-              const top = coordinate ?? (unset && riskCoordinates.entry !== null ? Math.max(64, Math.min((chartHost.current?.clientHeight ?? 400) - 52, riskCoordinates.entry + direction * 48)) : null);
+            {bracketLevels.map(level => {
+              const top = bracketLines[level];
               if (top === null) return null;
-              return <div key={level} className={`risk-line ${level === "target" ? "risk-target-line" : "risk-stop-line"} ${unset ? "bracket-unset" : ""}`} style={{ top }}>
-                <div className="bracket-pill" role="slider" tabIndex={0} aria-label={`Drag ${level === "target" ? "take profit" : "stop loss"} price`} aria-valuenow={unset ? undefined : price} aria-valuetext={unset ? "Not set. Drag to choose a price." : `${orderTool.currency ?? "INR"} ${Number(price.toFixed(10))}`}
-                  onPointerDown={(event) => beginRiskDrag(level, event)}
-                  onPointerMove={(event) => moveRiskDrag(level, event)}
-                  onPointerUp={(event) => endRiskDrag(level, event)}
-                  onPointerCancel={(event) => endRiskDrag(level, event)}
-                  onKeyDown={(event) => {
-                    if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
-                    event.preventDefault();
-                    const tool = suppliedOrderTool;
-                    if (!tool) return;
-                    const step = tool.tickSize ?? Math.max(.05, Math.round(tool.entryPrice * .001 * 100) / 100);
-                    const raw = (price || tool.referencePrice || tool.entryPrice) + (event.key === "ArrowUp" ? step : -step);
-                    const next = tool.tickSize ? Number((Math.round(raw / step) * step).toFixed(10)) : Math.round(raw * 100) / 100;
-                    if (next > 0) onOrderToolChange?.(level, next, true);
-                  }}>
-                  <span>{orderTool.quantity}</span><span>{unset ? "—" : compactRiskPnl(orderToolPnl(orderTool, price))}</span><button type="button" aria-label={level === "target" ? "Remove take profit" : "Remove stop loss"} onPointerDown={(event) => event.stopPropagation()} onClick={() => onOrderToolChange?.(level, 0, true)}><span aria-hidden="true">×</span></button>
+              const target = level === "target";
+              const label = target ? "take profit" : "stop loss";
+              const saved = target ? orderTool.targetPrice : orderTool.stopLossPrice;
+              const dragging = preview?.level === level;
+              const price = dragging ? preview.price : saved;
+              const formatted = price.toLocaleString(orderTool.currency === "USD" ? "en-US" : "en-IN", {
+                minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, (orderTool.tickSize ?? .01).toFixed(10).replace(/0+$/, "").split(".")[1]?.length ?? 0),
+              });
+              return <div key={level} className={`risk-line ${target ? "risk-target-line" : "risk-stop-line"} ${price > 0 ? "" : "bracket-unset"}`} style={bracketStyle(level)}>
+                <div className="bracket-pill">
+                  <div className="bracket-grip" role="slider" tabIndex={0} aria-label={`Drag ${label} price`} aria-orientation="vertical"
+                    aria-valuenow={price || undefined} aria-valuetext={price > 0 ? `${orderTool.currency ?? "INR"} ${formatted}` : "Not set. Drag or use the arrow keys."}
+                    title={`Drag ${label}${price > 0 ? ` · ${formatRiskPnl(orderToolPnl(orderTool, price))}` : ""}`}
+                    onPointerDown={event => beginRiskDrag(level, top, event)}
+                    onPointerMove={event => moveRiskDrag(level, event)}
+                    onPointerUp={event => endRiskDrag(level, event)}
+                    onPointerCancel={event => endRiskDrag(level, event)}
+                    onLostPointerCapture={event => endRiskDrag(level, event)}
+                    onKeyDown={event => {
+                      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                      event.preventDefault();
+                      const step = orderTool.tickSize ?? .01;
+                      const raw = (price || orderTool.referencePrice || orderTool.entryPrice) + (event.key === "ArrowUp" ? step : -step);
+                      const next = bracketPrice(raw, level, orderTool);
+                      if (next !== null && next !== price) onOrderToolChange?.(level, next, true);
+                    }}>
+                    <b>{target ? "TP" : "SL"}</b><span>{price > 0 ? formatted : "Drag to set"}</span>
+                    {dragging && <span className="bracket-preview-pnl">{compactRiskPnl(orderToolPnl(orderTool, price))}</span>}
+                  </div>
+                  {saved > 0 && <button type="button" aria-label={`Remove ${label}`} onClick={() => onOrderToolChange?.(level, 0, true)}>×</button>}
                 </div>
               </div>;
             })}

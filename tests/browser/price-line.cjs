@@ -2,7 +2,7 @@
 const fs=require('fs'),http=require('http'),esbuild=require('esbuild'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 (async()=>{
- const build=await esbuild.build({entryPoints:['tests/browser/price-line.fixture.jsx'],bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'feed',setup(b){b.onResolve({filter:/upstox-live-feed$/},()=>({path:'feed',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export async function openUpstoxLiveFeed(){return ()=>{}}',loader:'js'}));}}]});
+ const build=await esbuild.build({entryPoints:['tests/browser/price-line.fixture.jsx'],bundle:true,external:['monaco-editor/*'],write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'feed',setup(b){b.onResolve({filter:/upstox-live-feed$/},()=>({path:'feed',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export async function openUpstoxLiveFeed(){return ()=>{}}',loader:'js'}));}}]});
  const css=[...fs.readFileSync('app/layout.tsx','utf8').matchAll(/import "\.\/(.+\.css)"/g)].map(([,f])=>fs.readFileSync('app/'+f,'utf8')).join('\n').replace(/@import[^;]+;/g,'');
  const start=Date.parse('2026-09-18T09:15:00+05:30')/1000,candles=Array.from({length:330},(_,i)=>{const close=100+i*.03+4*Math.sin(i/9);return {time:start+i*300,open:close-.3,high:close+1,low:close-1,close,volume:1000};});
  const server=http.createServer((req,res)=>{if(req.url.startsWith('/api/')){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({ok:true,candles,quotes:{},segments:['historical']}));}res.setHeader('Content-Type',req.url==='/qa.js'?'application/javascript':'text/html');res.end(req.url==='/qa.js'?build.outputFiles[0].text:`<meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}body{margin:0}</style><div id="root"></div><script src="/qa.js"></script>`);});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -40,7 +40,18 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
   const host=await page.locator('.lightweight-chart').boundingBox();const paneHeight=await page.evaluate(()=>window.qaChart.panes()[0].getHeight());await page.mouse.move(host.x+170,host.y+paneHeight+35);await page.locator('.chart-price-plus').waitFor({state:'hidden'});
   await aim();await page.evaluate(()=>window.qaTool('horizontal-line'));await page.locator('.chart-price-plus').waitFor({state:'hidden'});await page.evaluate(()=>window.qaTool('cursor'));await page.waitForFunction(()=>window.qaChart.options().crosshair.horzLine.visible&&!document.querySelector('.lightweight-chart').classList.contains('is-drawing'));
   const touch=await page.context().newCDPSession(page);await page.mouse.move(0,0);await page.evaluate(()=>window.qaChart.clearCrosshairPosition());
-  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:host.x+170,y:host.y+180}]});await page.locator('.chart-price-plus').waitFor();
+  await page.evaluate(()=>window.qaChart.timeScale().setVisibleLogicalRange({from:300,to:329}));
+  await page.waitForFunction(()=>window.qaChart.timeScale().getVisibleLogicalRange()?.to===329);
+  const range = await page.evaluate(()=>window.qaChart.timeScale().getVisibleLogicalRange());
+  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:host.x+170,y:host.y+180}]});
+  const guide = page.locator('.chart-touch-guide i');
+  await guide.waitFor();
+  const initialX = (await guide.boundingBox()).x;
+  for (const dx of [2,4,6]) {
+    await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:host.x+170+dx,y:host.y+180+dx}]});
+    await page.waitForFunction(x=>Math.abs(document.querySelector('.chart-touch-guide i').getBoundingClientRect().x-x)<1,initialX+dx);
+  }
+  assert.deepEqual(await page.evaluate(()=>window.qaChart.timeScale().getVisibleLogicalRange()),range,'tracking leaves the viewport fixed');
   await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:host.x+170,y:host.y+220}]});await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(200);await page.locator('.chart-price-plus').waitFor();
   const point=await page.locator('.chart-price-plus button').getAttribute('aria-label');await page.locator('.chart-price-plus button').tap();await page.waitForFunction(()=>window.qaManager.getAllDrawings().length===2);assert.ok(Math.abs((await page.evaluate(()=>window.qaManager.exportDrawings().at(-1).anchors[0].price))-Number(point.split('at ')[1]))<.006);
   fs.mkdirSync('outputs',{recursive:true});await page.screenshot({path:'outputs/price-axis-line.png'});assert.deepEqual(errors,[]);console.log('PASS: compact single price label follows crosshair visibility; exact-price horizontal drawing, touch, persistence, undo/redo, dark mode and RSI/tool exclusions.');

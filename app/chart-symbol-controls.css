@@ -20,6 +20,9 @@
 .chart-price-plus button:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
 .chart-price-plus span { display:flex; align-items:center; justify-content:center; white-space:nowrap; padding:0 3px; }
 .terminal-shell[data-theme="neon"] .chart-price-plus { background:#342353; }
+.chart-touch-guide { position:absolute; inset:0 0 0 0; z-index:8; overflow:hidden; pointer-events:none; }
+.chart-touch-guide i { position:absolute; top:0; left:var(--cursor-x); border-left-width:1px; }
+.chart-touch-guide time { position:absolute; left:0; bottom:0; display:grid; align-items:center; padding:0 5px; color:white; font-size:11px; white-space:nowrap; transform:translateX(clamp(0px, calc(var(--cursor-x) - 50%), calc(var(--plot-width) - 100%))); }
 @media (max-width:360px) {
   .terminal-shell .trade-cockpit .desktop-chart-symbol { gap:5px; }
   .terminal-shell .trade-cockpit .chart-symbol-search { gap:2px; padding-left:5px; padding-right:3px; }

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Activity, ArrowUpRight, BriefcaseBusiness, CheckCheck, Clock3, Eye, EyeOff, Globe2, IndianRupee, Landmark, CircleDollarSign, Plus, Wallet } from "lucide-react";
-import { formatInr } from "@/lib/market";
+import { formatInr, type Instrument } from "@/lib/market";
 import { formatUsd } from "@/lib/global-order-engine";
 import type { PerpAccount } from "@/lib/global-markets";
 import type { PaperPosition } from "@/lib/paper-trading";
@@ -10,6 +10,7 @@ import { pnlOutcome } from "@/lib/pnl-analytics";
 import { openPnlSummary, PNL_REPORTING_USD_INR, type OpenPnlMark } from "@/lib/pnl-reporting";
 import type { PriceTask } from "@/lib/price-actions";
 import type { ClosedPaperTrade } from "@/lib/trade-analytics";
+import { useScreenField } from "./WorkspaceNavigation";
 
 export type HomeActivityData = {
   indiaReady: boolean;
@@ -27,7 +28,8 @@ const views = [
   { id: "pending", label: "Pending orders", valueLabel: "Order type", empty: "No pending orders", icon: Clock3 },
 ] as const;
 type Currency = "INR" | "USD";
-type Row = { id: string; symbol: string; detail: string; currency: Currency; quantity: number; value: number | string };
+export type HomeTradeChart = { symbol: string; currency: Currency; product?: ClosedPaperTrade["product"]; instrument?: Instrument; sourceOrderIds?: string[] };
+type Row = HomeTradeChart & { id: string; detail: string; quantity: number; value: number | string };
 const dateLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 const sideLabel = (side: string) => side.charAt(0).toUpperCase() + side.slice(1).toLowerCase();
 const money = (value: number, currency: Currency) => currency === "INR" ? formatInr(value) : formatUsd(value);
@@ -42,14 +44,15 @@ function OpenPnlValue({ value, currency, hidden, unavailable = "Awaiting quote" 
   return <strong className={outcome === "profit" ? "positive" : "negative"}>{outcome === "profit" ? "+" : ""}{money(value, currency)}</strong>;
 }
 
-export function HomeActivity({ data, balance, globalAvailable, globalError, privateBalances, preferencesReady, onPrivacy, onAddCash, onOpenPnl }: {
+export function HomeActivity({ data, balance, globalAvailable, globalError, privateBalances, preferencesReady, onPrivacy, onAddCash, onOpenPnl, onOpenChart }: {
   data: HomeActivityData; balance: number; globalAvailable: number | null; globalError: string;
   privateBalances: boolean; preferencesReady: boolean;
   onPrivacy: () => void; onAddCash: (currency: Currency) => void; onOpenPnl: () => void;
+  onOpenChart: (trade: HomeTradeChart) => void;
 }) {
-  const [selection, setSelection] = useState<(typeof views)[number]>(views[0]);
-  const view = selection.id;
-  const [limit, setLimit] = useState(5);
+  const [view, setView] = useScreenField<(typeof views)[number]["id"]>("home.activity.view", "open");
+  const selection = views.find(item => item.id === view) ?? views[0];
+  const [limit, setLimit] = useScreenField("home.activity.limit", 5);
   const { global, positions, closed, globalClosed, priceTasks, indiaReady, openMarks } = data;
   const complete = indiaReady && global !== null;
   const { total, priced } = openPnlSummary(openMarks, { asset: "all", product: "all" });
@@ -72,14 +75,14 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
   let rows: Row[];
   if (view === "closed") {
     rows = exits.slice(0, limit).map(({ trade, currency }) => ({
-      id: `${currency}:${trade.id}`, symbol: trade.symbol, currency,
+      id: `${currency}:${trade.id}`, symbol: trade.symbol, currency, product: trade.product, sourceOrderIds: trade.sourceOrderIds,
       detail: trade.closedAt > 0 ? `${sideLabel(trade.direction)} · ${dateLabel.format(trade.closedAt)}` : sideLabel(trade.direction),
       quantity: trade.quantity, value: trade.netPnl,
     }));
   } else if (view === "open") {
     rows = [
       ...positions.map(position => ({
-        id: `in:${position.symbol}:${position.product}`, symbol: position.symbol,
+        id: `in:${position.symbol}:${position.product}`, symbol: position.symbol, product: position.product,
         detail: `${sideLabel(position.side)} · ${position.product === "INTRADAY" ? "Intraday" : "Carry"}`,
         quantity: position.quantity, currency: "INR" as const, value: position.averagePrice,
       })),
@@ -92,7 +95,7 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
   } else {
     rows = [
       ...pending.map(task => ({
-        id: `in:${task.id}`, symbol: task.instrument.symbol, detail: sideLabel(task.side),
+        id: `in:${task.id}`, symbol: task.instrument.symbol, detail: sideLabel(task.side), instrument: task.instrument, product: task.product,
         currency: "INR" as const, quantity: task.quantity, value: task.orderType,
       })),
       ...(global?.orders ?? []).map(order => ({
@@ -118,7 +121,7 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
         </div>
       </div>
       <div className="home-activity-switch" role="group" aria-label="Activity to display">
-        {views.map(item => <button type="button" key={item.id} data-view={item.id} aria-pressed={view === item.id} onClick={() => { setSelection(item); setLimit(5); }}>
+        {views.map(item => <button type="button" key={item.id} data-view={item.id} aria-pressed={view === item.id} onClick={() => { setView(item.id); setLimit(5); }}>
           <item.icon size={17} aria-hidden="true"/>
           <strong>{complete ? counts[item.id].toLocaleString("en-IN") : "—"}</strong>
           <span>{item.label}</span>
@@ -128,8 +131,8 @@ export function HomeActivity({ data, balance, globalAvailable, globalError, priv
       {rows.length > 0 ? <>
         <table className="home-activity-table" data-view={view} aria-label={selection.label}>
           <thead><tr><th scope="col">Instrument</th><th scope="col">Qty</th><th scope="col">{selection.valueLabel}</th></tr></thead>
-          <tbody>{rows.slice(0, limit).map(row => <tr key={row.id}>
-            <th scope="row"><b>{row.symbol}</b><small className="home-instrument-detail">
+          <tbody>{rows.slice(0, limit).map(row => <tr key={row.id} onClick={() => onOpenChart(row)}>
+            <th scope="row"><button type="button" className="home-trade-chart" aria-label={`Open ${row.symbol} chart`}>{row.symbol}<ArrowUpRight size={12} aria-hidden="true"/></button><small className="home-instrument-detail">
               <span>{row.currency === "INR" ? <Landmark size={12} aria-hidden="true"/> : <Globe2 size={12} aria-hidden="true"/>}{row.currency === "INR" ? "India" : "Global"}</span>
               <span>{row.detail}</span>
             </small></th>

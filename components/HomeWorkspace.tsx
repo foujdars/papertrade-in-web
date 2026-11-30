@@ -7,7 +7,7 @@ import { MarketDirectory } from './MarketDirectory';
 import { MetalSpotDialog } from './MetalSpotDialog';
 import { METAL_SPOT, isMetalSpotSymbol, type MetalSpotSymbol } from '@/lib/metal-spot';
 import { IndiaPulse, IndiaFlows } from "./IndiaPulse";
-import { HomeActivity, type HomeActivityData } from "./HomeActivity";
+import { HomeActivity, type HomeActivityData, type HomeTradeChart } from "./HomeActivity";
 import { HomeDerivatives } from "./HomeDerivatives";
 import { MarketMovers } from "./MarketMovers";
 import { startVisiblePolling } from '@/lib/visible-polling';
@@ -110,7 +110,7 @@ export function HomeWorkspace({
   onOpenPositions,
   onOpenTradeHistory,
   onOpenPnl,
-  onOpenStock, onOpenInstrument, onOpenFutures, onDesktopNavigate, preferenceOwner='guest', recentSymbols=[], onClearRecent,
+  onOpenStock, onOpenInstrument, onOpenTradeChart, onOpenFutures, onDesktopNavigate, preferenceOwner='guest', recentSymbols=[], onClearRecent,
   realisedToday: _realisedToday = 0, openChangeToday = 0, attention = [], onAttention, onOpenRealised: _onOpenRealised,
 }: {
   preferenceOwner?:string;favouriteSymbols?:string[];recentSymbols?:string[];onClearRecent?:()=>void;
@@ -148,6 +148,7 @@ export function HomeWorkspace({
   onOpenTradeHistory: () => void;
   onOpenPnl: (market: "all" | "india") => void;
   onOpenStock: (symbol: string) => void;
+  onOpenTradeChart: (trade: HomeTradeChart) => void;
 }) {
   const navigation = useWorkspaceNavigation();
   const [activeMarket, setActiveMarket] = useScreenField<HomePreferences["market"]>("home.market", "all");
@@ -423,7 +424,7 @@ export function HomeWorkspace({
         {activeMarket === "all" && (cards.portfolio
           ? <HomeActivity data={activity} balance={balance} globalAvailable={globalAvailable} globalError={globalWalletError}
               privateBalances={privateBalances} preferencesReady={preferencesReady} onPrivacy={() => updatePreferences({ ...preferences, privateBalances: !privateBalances })}
-              onAddCash={onAddCash} onOpenPnl={() => onOpenPnl("all")}/>
+              onAddCash={onAddCash} onOpenPnl={() => onOpenPnl("all")} onOpenChart={onOpenTradeChart}/>
           : <nav className="home-activity-shortcuts" aria-label="Portfolio shortcuts"><button onClick={() => onOpenPnl("all")}>View P&amp;L</button><button onClick={onOpenWatchlist}>Watchlists</button></nav>)}
 
         {activeMarket === 'india' && <nav className="desktop-explore-tabs" role="tablist" aria-label="Market overview sections" onKeyDown={event => {

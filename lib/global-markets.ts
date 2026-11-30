@@ -87,6 +87,26 @@ export const deltaOptionSymbolFromInstrumentKey = (value?: string): string | nul
   const symbol = value?.startsWith("DELTA|") ? value.slice(6) : "";
   return isDeltaOptionSymbol(symbol) ? symbol : null;
 };
+
+// A wallet can outlive the active catalogue, particularly after an option expires.
+export function deltaTradeInstrument(symbol: string, catalogue: Instrument[], account: PerpAccount | null): Instrument | undefined {
+  const instrumentKey = `DELTA|${symbol}`;
+  const listed = catalogue.find(item => item.instrumentKey === instrumentKey);
+  if (listed) return listed;
+  const option = isDeltaOptionSymbol(symbol);
+  if (!option && !deltaSymbolFromInstrumentKey(instrumentKey)) return;
+  const spec = option
+    ? account?.optionPositions?.find(item => item.symbol === symbol)?.spec ?? account?.optionOrders?.find(item => item.symbol === symbol)?.spec
+    : account?.positions.find(item => item.symbol === symbol)?.spec;
+  return {
+    symbol, instrumentKey, exchange: "DELTA", name: symbol, price: 0, change: 0,
+    assetType: option ? "OPTION" : "FUTURE", underlyingSymbol: deltaContractRoot(symbol),
+    categories: ["GLOBAL", isSupportedDeltaMetalSymbol(symbol) ? "METAL" : "CRYPTO"],
+    lotSize: 1, contractMultiplier: spec?.lot,
+    ...(option ? { optionType: symbol.startsWith("C-") ? "CE" : "PE", strikePrice: Number(symbol.split("-")[2]) } : {}),
+    ...(spec?.expiry ? { expiry: new Date(spec.expiry).toISOString() } : {}),
+  };
+}
 export function isUnsupportedDeltaProduct(row: Record<string, any>, symbol: string) {
   const tags: unknown[] = Array.isArray(row.product_specs?.tags) ? row.product_specs.tags : [];
   return (!isSupportedDeltaMetalSymbol(symbol) && isKnownNonCryptoDeltaSymbol(symbol)) ||

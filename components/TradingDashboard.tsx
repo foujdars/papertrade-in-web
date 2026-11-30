@@ -64,9 +64,10 @@ import { homePreferenceKey } from '@/lib/home-preferences';
 import { isGlobalPnlTrade, pnlHistoryReady, pnlReportingTrades, type OpenPnlMark } from "@/lib/pnl-reporting";
 import { DEFAULT_PNL_SCOPE } from '@/lib/pnl-analytics';
 import { HomeWorkspace } from "@/components/HomeWorkspace";
+import type { HomeTradeChart } from "@/components/HomeActivity";
 import { isGlobalReferenceKey } from '@/lib/global-reference';
 import { comparisonRequest } from '@/lib/chart-compare';
-import { GLOBAL_CHART_INSTRUMENTS, deltaOptionSymbolFromInstrumentKey, deltaSymbolFromInstrumentKey, isGlobalInstrumentKey, type PerpQuote, type PerpSymbol } from '@/lib/global-markets';
+import { GLOBAL_CHART_INSTRUMENTS, deltaOptionSymbolFromInstrumentKey, deltaSymbolFromInstrumentKey, deltaTradeInstrument, isGlobalInstrumentKey, type PerpQuote, type PerpSymbol } from '@/lib/global-markets';
 import { GlobalOptionTicket } from './GlobalOptionTicket';
 import { OptionDeskContext, type BuilderContext, type BasketOrder } from "./OptionDeskContext";
 import { StrategyDialog } from "./OptionStrategyButton";
@@ -2218,7 +2219,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       setToast("That level is already crossed by the live price. Choose a new level.");
       return;
     }
-    const formatted = value.toFixed(2);
+    const formatted = value.toFixed(currencyPrecision(selected.instrumentKey));
     if (level === "target") setTargetPrice(formatted);
     else setStopLossPrice(formatted);
     const nextTarget = level === "target" ? value : selectedProtection?.targetPrice;
@@ -2674,7 +2675,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     openContractTicket(item, side);
   }
 
-  function chooseTradeInstrument(item: Instrument) {
+  function chooseTradeInstrument(item: Instrument, singleChart = false) {
     setPositionsOpen(false);
     setOptionChainOpen(false);
     setFuturesScope(null);
@@ -2689,7 +2690,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     setSelected(nextInstrument);
     if (isGlobalInstrumentKey(item.instrumentKey) || item.assetType === "FUTURE") setProduct("DELIVERY");
     if (item.assetType === "FUTURE") { setQuantityInput(String(Math.max(1, item.lotSize ?? 1))); setExitQuantity(String(Math.max(1, item.lotSize ?? 1))); }
-    if (item.assetType !== "OPTION" || isGlobalInstrumentKey(item.instrumentKey)) {
+    if (singleChart || item.assetType !== "OPTION" || isGlobalInstrumentKey(item.instrumentKey)) {
       setWorkspaceMode("trade");
       setSpotInstrument(null);
       setFnoUnderlying(null);
@@ -2706,7 +2707,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
     const url = new URL(window.location.href);
     url.searchParams.set("symbol", item.symbol);
     url.searchParams.set("timeframe", timeframe);
-    const nextState = { ...window.history.state, papertradeChart: { instrument: nextInstrument, timeframe }, papertradeFno: item.assetType === "OPTION" };
+    const nextState = { ...window.history.state, papertradeChart: { instrument: nextInstrument, timeframe }, papertradeFno: !singleChart && item.assetType === "OPTION" && !isGlobalInstrumentKey(item.instrumentKey) };
     window.history.replaceState(nextState, "", url);
   }
 
@@ -2890,6 +2891,24 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   function removeStockFromCustomWatchlist(listId: string, symbol: string) {
     saveCustomWatchlists(customWatchlists.map((list) => list.id === listId ? { ...list, symbols: list.symbols.filter((item) => item !== symbol) } : list));
     setToast(`${symbol} removed from watchlist`);
+  }
+
+  function openHomeTradeChart(trade: HomeTradeChart) {
+    let instrument = trade.instrument;
+    if (trade.currency === "USD") {
+      instrument = deltaTradeInstrument(trade.symbol, globalInstruments, globalTrading.account);
+    } else if (!instrument) {
+      const fill = orders.find(order => order.instrumentKey && (!order.status || order.status === "COMPLETE") && (trade.sourceOrderIds?.length
+        ? trade.sourceOrderIds.includes(order.id)
+        : order.symbol === trade.symbol && (order.product ?? "INTRADAY") === trade.product));
+      const listed = tradingUniverse.find(item => item.symbol === trade.symbol && !isGlobalInstrumentKey(item.instrumentKey));
+      instrument = fill?.instrumentKey ? instrumentFromPaperOrder(fill, tradingUniverse) : listed;
+    }
+    if (!instrument || !isSupportedMarketInstrument(instrument)) { setToast(`Chart unavailable for ${trade.symbol}.`); return; }
+    pendingChartRestoreRef.current = null;
+    openNavigationSection("trade", false);
+    chooseTradeInstrument(instrument, true);
+    if (trade.currency === "INR" && trade.product) setProduct(trade.product);
   }
 
   function openPositionChart(symbol: string) {
@@ -3366,7 +3385,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
                 tradeMarkers={replayOnChart || referenceKey ? [] : selectedTradeMarkers}
                 orderTool={replayOnChart || referenceKey ? undefined : selectedGlobalPosition ? { enabled: true, side: selectedGlobalPosition.side, entryPrice: selectedGlobalPosition.entry, ...globalChartLevels(selectedGlobalPosition), quantity: Number((selectedGlobalPosition.contracts * selectedGlobalPosition.spec.lot).toFixed(8)), currency: "USD", tickSize: selectedGlobalPosition.spec.tick, referencePrice: selectedGlobalQuote ? triggerValue(selectedGlobalQuote, selectedGlobalPosition.protection?.source) : undefined, positionKey: String(selectedGlobalPosition.openedAt) }
                   : selectedOptionPosition ? { enabled: true, side: selectedOptionPosition.side, entryPrice: selectedOptionPosition.entry, targetPrice: selectedOptionPosition.target ?? 0, stopLossPrice: selectedOptionPosition.stopLoss ?? 0, quantity: Number((selectedOptionPosition.contracts * selectedOptionPosition.spec.lot).toFixed(8)), currency: "USD", tickSize: selectedOptionPosition.spec.tick, referencePrice: selectedOptionQuote?.mark, positionKey: String(selectedOptionPosition.openedAt) }
-                  : { enabled: !selectedDeltaChartSymbol && activeRiskToolEnabled, side: riskToolSide, entryPrice: riskEntryPrice, targetPrice: selectedProtection?.targetPrice ?? 0, stopLossPrice: selectedProtection?.stopLossPrice ?? 0, quantity: riskDisplayQuantity }}
+                  : { enabled: !selectedDeltaChartSymbol && activeRiskToolEnabled, side: riskToolSide, entryPrice: riskEntryPrice, targetPrice: selectedProtection?.targetPrice ?? 0, stopLossPrice: selectedProtection?.stopLossPrice ?? 0, quantity: riskDisplayQuantity, positionKey: positionProduct, referencePrice: verifiedLivePrice ?? undefined, tickSize: isCurrencyFuture(selected.instrumentKey) ? .0025 : .01 }}
                 onOrderToolChange={updateChartRiskLevel}
                 onOrderToolExit={referenceKey ? undefined : selectedGlobalPosition || selectedOptionPosition ? closeGlobalChartPosition : selectedPosition.quantity > 0 ? () => exitPosition(selectedPosition.quantity) : undefined}
                 onPrice={referenceKey ? undefined : handleChartPrice}
@@ -3512,7 +3531,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           onQuantityChange={(nextQuantity) => setQuantityInput(String(nextQuantity))}
           onOpenOrder={(nextSide, mode) => { if (mode === "Market") { setOrderType(mode); openOrderSheet(nextSide); } else setPriceRequest({ instrument: selected, price: verifiedLivePrice ?? selected.price, mode: "order", side: nextSide, orderType: "Limit" }); }}
           ordersEnabled={marketOrdersAllowed}
-          orderTool={{ enabled: activeRiskToolEnabled, side: riskToolSide, entryPrice: riskEntryPrice, targetPrice: selectedProtection?.targetPrice ?? 0, stopLossPrice: selectedProtection?.stopLossPrice ?? 0, quantity: riskDisplayQuantity }}
+          orderTool={{ enabled: activeRiskToolEnabled, side: riskToolSide, entryPrice: riskEntryPrice, targetPrice: selectedProtection?.targetPrice ?? 0, stopLossPrice: selectedProtection?.stopLossPrice ?? 0, quantity: riskDisplayQuantity, positionKey: positionProduct, referencePrice: verifiedLivePrice ?? undefined }}
           onOrderToolChange={updateChartRiskLevel}
           onOrderToolExit={selectedPosition.quantity > 0 ? () => exitPosition(selectedPosition.quantity) : undefined}
           tradeMarkers={selectedTradeMarkers}
@@ -3539,6 +3558,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           return { symbol: item.symbol, label: item.label, price: available?quote.lastPrice:null, points: hasChange&&Number.isFinite(quote.netChange)?quote.netChange:null, changePercent: hasChange&&Number.isFinite(quote.changePercent)?quote.changePercent:null, live: isFresh && marketStatus.isOpen && feedStatus.mode === "live", asOf };
         })}
         activity={{ indiaReady: paperDataReady, positions: openPositions, openMarks: pnlOpenMarks, priceTasks, closed: closedTrades, global: globalTrading.account, globalClosed: globalPnlTrades }}
+        onOpenTradeChart={openHomeTradeChart}
         balance={balance}
         indiaFundsInUse={openPositions.reduce((sum, position) => sum + paperOrderCapitalValue(tradingUniverse.find(item => item.symbol === position.symbol)?.assetType, position.product, position.quantity, position.averagePrice), 0)}
         globalClosedCount={globalPnlTrades.length}
