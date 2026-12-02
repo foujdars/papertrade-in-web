@@ -28,7 +28,7 @@
 }
 .chart-bracket-tool .risk-line::before { grid-column: 1; }
 .chart-bracket-tool .risk-line::after { grid-column: 3; }
-.chart-bracket-tool .bracket-pill::after { content: ""; position: absolute; right: 16px; top: calc(50% + clamp(-100vh, 0px - var(--bracket-offset), 0px) + clamp(0px, 0px - var(--bracket-offset), 9px)); height: max(0px, abs(var(--bracket-offset)) - 9px); border-left: 1px dotted currentColor; pointer-events: none; }
+.chart-bracket-tool .bracket-pill::after { content: ""; position: absolute; right: 16px; top: calc(50% + min(0px, 0px - var(--bracket-offset)) + clamp(0px, 0px - var(--bracket-offset), 9px)); height: max(0px, abs(var(--bracket-offset)) - 9px); border-left: 1px dotted currentColor; pointer-events: none; }
 .terminal-shell .chart-bracket-tool .bracket-pill {
   position: relative; grid-column: 2; grid-row: 1; z-index: 2; top: var(--bracket-offset); transform: translateY(-50%);
   display: flex; align-items: stretch; width: max-content; max-width: 100%; height: 28px;
