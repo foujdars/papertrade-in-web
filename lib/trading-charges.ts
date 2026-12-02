@@ -46,12 +46,12 @@ export function calculateUpstoxEquityCharges({ side, product, quantity, price }:
   };
 }
 
-export function calculateUpstoxOptionCharges({ side, quantity, price }: Omit<EquityChargeInput, "product">): EquityChargeBreakdown {
+export function calculateUpstoxOptionCharges({ side, quantity, price }: Omit<EquityChargeInput, "product">, exchange: "NSE" | "BSE" = "NSE"): EquityChargeBreakdown {
   const premiumTurnover = Math.max(0, quantity * price);
   const brokerage = premiumTurnover > 0 ? 20 : 0;
   const stt = side === "SELL" ? premiumTurnover * 0.0015 : 0;
-  const transactionCharges = premiumTurnover * 0.0003503;
-  const ipftCharges = premiumTurnover * 0.000005;
+  const transactionCharges = premiumTurnover * (exchange === "BSE" ? 0.000325 : 0.0003503);
+  const ipftCharges = exchange === "BSE" ? 0 : premiumTurnover * 0.000005;
   const sebiCharges = premiumTurnover * 0.000001;
   const stampDuty = side === "BUY" ? premiumTurnover * 0.00003 : 0;
   const dpCharges = 0;
@@ -105,7 +105,7 @@ export function calculateUpstoxTradingCharges(
   if (assetType === "FUTURE" && instrumentKey?.startsWith("NSE_COM|")) return calculateMcxFutureCharges(input, underlyingSymbol, "NSE");
   if (assetType === "FUTURE" && instrumentKey?.startsWith("NCD_FO|")) return calculateUpstoxFutureCharges(input, "CDS");
   if (assetType === "FUTURE" && instrumentKey?.startsWith("BCD_FO|")) return calculateUpstoxFutureCharges(input, "BCD");
-  if (assetType === "OPTION") return calculateUpstoxOptionCharges(input);
+  if (assetType === "OPTION") return calculateUpstoxOptionCharges(input, instrumentKey?.startsWith("BSE_FO|") ? "BSE" : "NSE");
   if (assetType === "FUTURE") return calculateUpstoxFutureCharges(input, instrumentKey?.startsWith("BSE_FO|") ? "BSE" : "NSE");
   return calculateUpstoxEquityCharges(input);
 }

@@ -75,7 +75,6 @@ async function groupMaster(exchange: Exchange) {
     }
     if (item.segment !== exchange + "_FO" || !item.underlying_key || !item.underlying_symbol) continue;
     if (item.instrument_type !== "CE" && item.instrument_type !== "PE" && item.instrument_type !== "FUT") continue;
-    if (exchange === "BSE" && item.instrument_type !== "FUT") continue;
     const underlyingType = item.underlying_type === "INDEX" ? "INDEX" : "EQUITY";
     const symbol = underlyingType === "INDEX"
       ? normalizeIndexSymbol(item.underlying_symbol)

@@ -639,6 +639,8 @@ test("cash charts discover F&O eligibility regardless of where a symbol was open
   const dashboard = await source("components/TradingDashboard.tsx");
   assert.match(dashboard, /fetch\("\/api\/upstox\/fno-underlyings"/);
   assert.match(dashboard, /const selectedFnoUnderlying = useMemo/);
-  assert.match(dashboard, /item\.instrumentKey === selected\.instrumentKey \|\| item\.symbol === selected\.symbol/);
+  assert.match(dashboard, /fnoUnderlyings\.find\(\(item\) => item\.instrumentKey === selected\.instrumentKey\)/);
+  assert.match(dashboard, /fnoUnderlyings\.find\(\(item\) => item\.symbol === selected\.symbol\)/);
+  assert.match(dashboard, /if \(listed\) return listed;\s*if \(fnoUnderlying\?\.instrumentKey === selected\.instrumentKey\) return fnoUnderlying;/);
   assert.match(dashboard, /onClick={\(\) => void openFnoUnderlying\(selectedFnoUnderlying\)}/);
 });

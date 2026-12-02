@@ -57,6 +57,7 @@ export function OptionSpreadBuilder({ initialMarket, initialRoot, initialExpiry,
     ?? india.data?.find(item => market === "india" && item.symbol === requestedRoot)?.instrumentKey ?? ""
     : choices.find(item => item.id === "NSE_INDEX|Nifty 50")?.id ?? (india.loading || crypto.loading ? "" : choices[0]?.id) ?? "";
   const underlying = india.data?.find(item => item.instrumentKey === root);
+  const indiaSource = root.startsWith("BSE_") ? "BSE via Upstox" : sources.india;
   const silver = market === "crypto" && root === BINANCE_SILVER_ROOT;
   const metal = market === "india" && Object.hasOwn(MCX_SPREAD_PRODUCTS, root) ? MCX_SPREAD_PRODUCTS[root as keyof typeof MCX_SPREAD_PRODUCTS] : undefined;
   const feedMarket: SpreadMarket = metal ? "metals" : market;
@@ -109,7 +110,7 @@ export function OptionSpreadBuilder({ initialMarket, initialRoot, initialExpiry,
       </label>
       <div className="desk-feed-reference"><small>{metal ? "Underlying future" : "Underlying price"}</small>
         <strong>{chain.data?.reference ? optionMoneyFormatter(currency).format(chain.data.reference) : "—"}</strong></div>
-      <div className="desk-feed-source"><strong>{silver ? "Binance · Analysis only" : sources[feedMarket]}</strong><small>{chain.asOf ? `Updated ${timeFormat.format(chain.asOf)} IST` : "Awaiting quotes"}</small></div>
+      <div className="desk-feed-source"><strong>{silver ? "Binance · Analysis only" : feedMarket === "india" ? indiaSource : sources[feedMarket]}</strong><small>{chain.asOf ? `Updated ${timeFormat.format(chain.asOf)} IST` : "Awaiting quotes"}</small></div>
       <button type="button" className="spread-refresh" title="Refresh quotes" aria-label="Refresh quotes" onClick={() => {
         if (error || !expiry) retrySeries(value => value + 1);
         reloadChain(value => value + 1);
