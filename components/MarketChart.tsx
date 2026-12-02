@@ -3759,13 +3759,15 @@ export function MarketChart({
   const bracketStyle = (level: BracketLevel | "entry") => ({
     top: bracketLines[level], "--bracket-offset": `${bracketLabels[level]! - bracketLines[level]!}px`,
   } as CSSProperties);
+  const entryLabel = orderTool?.side === "BUY" ? "Buy Entry" : "Sell Entry";
+  const entryPnl = orderTool ? compactRiskPnl(orderTool.livePnl ?? orderToolPnl(orderTool, latestCandle?.close ?? orderTool.entryPrice)) : "";
   const activeStudies = STUDIES.filter(s => s.id !== "smc" && s.id !== "patterns" && indicators[s.id]);
   const indicatorLegend = (activeStudies.length || indicators.patterns || !candlesOnly) ? <div className={indicatorHost !== undefined ? "chart-indicator-strip" : "indicator-legend lightweight-indicator-legend"}>
     {desktopTools&&!candlesOnly&&<span className="desktop-chart-tools"><button type="button" className="indicator-strip-control" aria-label="Chart settings" title="Chart settings" onClick={()=>setChartSettingsOpen(true)}><Settings2 size={14}/>Settings</button><button type="button" className="indicator-strip-control" aria-label="Data window" aria-pressed={dataWindowOpen} title="Inspect candle data" onClick={()=>setDataWindowOpen(value=>!value)}><TableProperties size={14}/></button><button type="button" className="indicator-strip-control" aria-label="Object tree" title="Manage chart drawings" onClick={()=>setLocalObjectsOpen(true)}><ListTree size={14}/></button></span>}
     {!candlesOnly && <button type="button" className="indicator-strip-control" onClick={()=>setPineEditorOpen(true)} aria-label="Open Pine Editor" title="Write and run a Pine indicator">Pine Editor</button>}
     {!candlesOnly && appliedPine && <><button type="button" className="indicator-strip-control" onClick={()=>setPineEditorOpen(true)} aria-label={`Edit Pine script ${appliedPine.name}`}><i style={{background:'#8054da'}}/>{appliedPine.name}</button><button type="button" className="indicator-strip-control" onClick={()=>applyPine(null)} aria-label="Remove Pine script" title="Remove Pine script"><X size={13}/></button>{pineStatus && <small role="status" style={{color:pineStatus.startsWith('Script error:')?'var(--red,#dc2626)':'var(--muted)'}}>{pineStatus}</small>}</>}
     {indicators.patterns && <button type="button" className="indicator-strip-control chart-pattern-chip" onClick={(event) => activateStudyRef.current("patterns", event.clientX, event.clientY)} aria-label="Candlestick pattern actions" title="Tap for function actions"><i style={{ background: "var(--purple, #8054d9)" }} />Patterns</button>}
-    {activeStudies.map(s => { const c = studySettings[s.id] ?? studyDefaults(s.id); const latest = studySummaries.find(v => v.id === s.id); return <button key={s.id} className="indicator-strip-control" style={{opacity:c.hidden ? .5 : 1}} onClick={e => activateStudyRef.current(s.id,e.clientX,e.clientY)} aria-label={'Indicator actions for '+s.name} title="Tap for indicator actions"><i style={{background:c.colors[0]}}/>{studyTitle(s.id,c)}{!["opening-range", "previous-day", "prior-levels", "anchored-vwap", "psbb"].includes(s.id) && <b>{latest?.value?.toFixed(2) ?? "—"}</b>}</button>; })}
+    {activeStudies.map(s => { const c = studySettings[s.id] ?? studyDefaults(s.id); const latest = studySummaries.find(v => v.id === s.id); const title = studyTitle(s.id,c); return <button key={s.id} className="indicator-strip-control" style={{opacity:c.hidden ? .5 : 1}} onClick={e => activateStudyRef.current(s.id,e.clientX,e.clientY)} aria-label={`Indicator actions for ${s.id === 'ema' ? title : s.name}`} title={`${title} · Tap for indicator actions`}><i style={{background:c.colors[0]}}/>{title}{!["opening-range", "previous-day", "prior-levels", "anchored-vwap", "psbb"].includes(s.id) && <b>{latest?.value?.toFixed(2) ?? "—"}</b>}</button>; })}
   </div> : null;
   return (
     <div ref={pineWorkspace} className="chart-stack lightweight-stack" data-desktop-tools={desktopTools} data-data-window={desktopTools&&dataWindowOpen} data-chart-theme={chartTheme} data-pine-dock={pineDock} style={pineDock?{'--pine-dock-size':`${(pineDock==='right'?pineDockSettings.right:pineDockSettings.bottom)*100}%`} as CSSProperties:undefined}>
@@ -3952,8 +3954,8 @@ export function MarketChart({
             {bracketLines.entry !== null && <div className="risk-line risk-entry-line" style={bracketStyle("entry")}>
               <div className="bracket-pill">
                 <button type="button" aria-pressed={hiddenBracket === entryKey} aria-label={hiddenBracket === entryKey ? "Show position" : "Hide position"} title={hiddenBracket === entryKey ? "Show position" : "Hide position"} onClick={() => setHiddenBracket(hiddenBracket === entryKey ? "" : entryKey)}>{hiddenBracket === entryKey ? <EyeOff size={11} /> : <Eye size={11} />}</button>
-                {hiddenBracket !== entryKey && <button className="bracket-entry-details" type="button" aria-expanded={branchesOpen} title="Set take profit and stop loss" onClick={() => setExpandedEntry(branchesOpen ? "" : entryKey)}>
-                  <span>{orderTool.quantity}</span><span>{compactRiskPnl(orderTool.livePnl ?? orderToolPnl(orderTool, latestCandle?.close ?? orderTool.entryPrice))}</span><b>TP/SL</b>
+                {hiddenBracket !== entryKey && <button className="bracket-entry-details" type="button" aria-expanded={branchesOpen} aria-label={`${orderTool.quantity} ${entryLabel}, ${entryPnl}, TP/SL`} title="Set take profit and stop loss" onClick={() => setExpandedEntry(branchesOpen ? "" : entryKey)}>
+                  <span>{orderTool.quantity}</span><b>{entryLabel}</b><span>{entryPnl}</span>
                 </button>}
                 {onOrderToolExit && <button type="button" aria-label="Close trade" title="Close trade" onClick={onOrderToolExit}><span aria-hidden="true">×</span></button>}
               </div>
@@ -3987,7 +3989,7 @@ export function MarketChart({
                       const next = bracketPrice(raw, level, orderTool);
                       if (next !== null && next !== price) onOrderToolChange?.(level, next, true);
                     }}>
-                    <b>{target ? "TP" : "SL"}</b><span>{price > 0 ? formatted : "Drag to set"}</span>
+                    <b>{target ? "Take Profit" : "Stop Loss"}</b><span>{price > 0 ? formatted : "Drag to set"}</span>
                     {dragging && <span className="bracket-preview-pnl">{compactRiskPnl(orderToolPnl(orderTool, price))}</span>}
                   </div>
                   {saved > 0 && <button type="button" aria-label={`Remove ${label}`} onClick={() => onOrderToolChange?.(level, 0, true)}>×</button>}
