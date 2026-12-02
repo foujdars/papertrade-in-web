@@ -3955,7 +3955,7 @@ export function MarketChart({
               <div className="bracket-pill">
                 <button type="button" aria-pressed={hiddenBracket === entryKey} aria-label={hiddenBracket === entryKey ? "Show position" : "Hide position"} title={hiddenBracket === entryKey ? "Show position" : "Hide position"} onClick={() => setHiddenBracket(hiddenBracket === entryKey ? "" : entryKey)}>{hiddenBracket === entryKey ? <EyeOff size={11} /> : <Eye size={11} />}</button>
                 {hiddenBracket !== entryKey && <button className="bracket-entry-details" type="button" aria-expanded={branchesOpen} aria-label={`${orderTool.quantity} ${entryLabel}, ${entryPnl}, TP/SL`} title="Set take profit and stop loss" onClick={() => setExpandedEntry(branchesOpen ? "" : entryKey)}>
-                  <span>{orderTool.quantity}</span><b>{entryLabel}</b><span>{entryPnl}</span>
+                  <span>{orderTool.quantity}</span><b>{orderTool.side === "BUY" ? "Buy" : "Sell"}</b><span>{entryPnl}</span>
                 </button>}
                 {onOrderToolExit && <button type="button" aria-label="Close trade" title="Close trade" onClick={onOrderToolExit}><span aria-hidden="true">×</span></button>}
               </div>
@@ -3989,7 +3989,7 @@ export function MarketChart({
                       const next = bracketPrice(raw, level, orderTool);
                       if (next !== null && next !== price) onOrderToolChange?.(level, next, true);
                     }}>
-                    <b>{target ? "Take Profit" : "Stop Loss"}</b><span>{price > 0 ? formatted : "Drag to set"}</span>
+                    <b>{target ? "TP" : "SL"}</b><span>{price > 0 ? formatted : "Drag"}</span>
                     {dragging && <span className="bracket-preview-pnl">{compactRiskPnl(orderToolPnl(orderTool, price))}</span>}
                   </div>
                   {saved > 0 && <button type="button" aria-label={`Remove ${label}`} onClick={() => onOrderToolChange?.(level, 0, true)}>×</button>}
