@@ -132,6 +132,20 @@ test("INR fills use the reviewed book, lot units, liquidity, provider time and t
   assert.deepEqual(books["NSE_FO|2"],q);
 });
 
+test("SENSEX basket fills use BSE contracts and transaction charges", () => {
+  const now = Date.parse("2030-12-01T06:00:00Z");
+  const key = "BSE_FO|1";
+  const call = { ...contract(83000), id: key, symbol: "SENSEX 83000 CE", multiplier: 25, exchangeLot: 25 };
+  const order = { market: "india", root: "BSE_INDEX|SENSEX", rootLabel: "SENSEX", expiry: series, legs: [leg(call, "BUY", 400)] };
+  const quote = { bid: 399, ask: 400, bidSize: 25, askSize: 25, at: new Date(now).toISOString() };
+  const { fills: [fill] } = fillIndianBasket(order, { [key]: quote }, 20000, now, "sensex");
+  assert.equal(fill.instrumentKey, key);
+  assert.equal(fill.underlyingKey, order.root);
+  assert.equal(fill.charges.transactionCharges, 3.25);
+  assert.equal(fill.charges.ipftCharges, 0);
+  assert.throws(() => fillIndianBasket({ ...order, root: "NSE_INDEX|Nifty 50" }, { [key]: quote }, 20000, now, "mixed"), /Verified contract/);
+});
+
 test("Delta commits all legs together and leaves the input wallet untouched when the second leg fails", () => {
   const now = 1800000000000, expiry=new Date(now+86400000).toISOString();
   const mk=(strike,side,premium)=>leg({...contract(strike,"CE",.001),id:"C-BTC-"+strike+"-170127",series:expiry},side,premium);

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import { isListedFuture, futuresRootKey, compareFutures } from "../lib/listed-futures.ts";
-import { futureToInstrument } from "../lib/fno.ts";
+import { futureToInstrument, optionToInstrument } from "../lib/fno.ts";
+import { isSupportedChartInstrumentKey } from "../lib/upstox.ts";
 import { futuresExchange, indianInstrumentStatus, instrumentTradingSession } from "../lib/mcx.ts";
 import { currencyExpiryTime, currencyLotLabel, segmentFuture, sessionExchange } from "../lib/indian-futures.ts";
 import { priceTaskError } from "../lib/price-actions.ts";
@@ -42,6 +43,11 @@ test("NSE and BSE masters load independently, retain every verified expiry and n
     const rows = exchange === "NSE" ? [...futures("NSE","RELIANCE","NSE_EQ|INE002A01018","EQUITY"), ...futures("NSE","NIFTY","NSE_INDEX|Nifty 50","INDEX")] :
       futures("BSE","SENSEX","BSE_INDEX|SENSEX","INDEX");
     rows.push({...rows[0],expiry:"2020-01-01"}, {...rows[0],lot_size:0}, {...rows[0],lot_size:undefined}, {...rows[0],instrument_key:"NSE_EQ|INE002A01018"});
+    if (exchange === "BSE") {
+      for (const [type, key] of [["CE", "400"], ["PE", "401"]]) {
+        rows.push({ ...rows[0], instrument_type: type, instrument_key: "BSE_FO|" + key });
+      }
+    }
     const segment = exchange === "BSE" ? "BCD_FO" : "NCD_FO";
     rows.push({segment,instrument_type:"FUT",instrument_key:segment+"|501",underlying_symbol:"USDINR",trading_symbol:"USDINR FUT DEC",qty_multiplier:1000,expiry:"2098-12-26"});
     return new Response(gzipSync(JSON.stringify(rows)));
@@ -54,6 +60,19 @@ test("NSE and BSE masters load independently, retain every verified expiry and n
   assert.deepEqual(full.unavailableExchanges,[]);
   assert.deepEqual(full.segmentFutures.map(item=>item.symbol).sort(),["USDINR FUT DEC (BSE)","USDINR FUT DEC (NSE)"]);
   assert.deepEqual(calls,{NSE:1,BSE:2});
+  const sensex = full.underlyings.find(item => item.symbol === "SENSEX");
+  assert.equal(sensex.instrumentKey, "BSE_INDEX|SENSEX");
+  assert.equal(sensex.optionContracts, 2);
+  for (const [optionType, key] of [["CE", "400"], ["PE", "401"]]) {
+    const option = optionToInstrument({
+      instrumentKey: "BSE_FO|" + key, tradingSymbol: "SENSEX 83000 " + optionType,
+      optionType, lotSize: 25, marketData: { ltp: 400, closePrice: 390 },
+    }, { strikePrice: 83000, expiry: "2098-12-26" }, sensex);
+    assert.equal(option.exchange, "BSE");
+    assert.equal(option.underlyingKey, "BSE_INDEX|SENSEX");
+    assert.equal(option.lotSize, 25);
+    assert.equal(isSupportedChartInstrumentKey(option.instrumentKey), true);
+  }
   for (const root of full.underlyings) {
     assert.equal(root.futureContracts,2);
     const listed = root.futures.map(contract=>futureToInstrument(contract,root)).sort(compareFutures);

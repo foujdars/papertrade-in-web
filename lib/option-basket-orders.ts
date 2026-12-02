@@ -45,10 +45,11 @@ export function fillIndianBasket(order: BasketVenue, books: Record<string, India
   if (!Number.isFinite(balance)) throw new Error("The INR paper balance could not be read.");
   const date = new Date(now);
   const fills: PaperOrder[] = [];
+  const prefix = order.market === "metals" ? "MCX_FO|" : order.root.startsWith("BSE_") ? "BSE_FO|" : "NSE_FO|";
   let cash = balance;
   for (const {contract, side, lots, premium} of order.legs) {
     const book = books[contract.id], multiplier = contract.multiplier!, exchangeLot = contract.exchangeLot;
-    if (!contract.symbol || !contract.id.startsWith(order.market === "metals" ? "MCX_FO|" : "NSE_FO|") ||
+    if (!contract.symbol || !contract.id.startsWith(prefix) ||
         contract.series !== order.expiry || !Number.isSafeInteger(multiplier) || !exchangeLot || !Number.isSafeInteger(exchangeLot) || exchangeLot <= 0)
       throw new Error("Verified contract and lot information is required.");
     const at = Date.parse(book?.at ?? "");

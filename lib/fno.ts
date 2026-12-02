@@ -74,7 +74,7 @@ export function optionToInstrument(
   return {
     symbol: contract.tradingSymbol,
     name: `${underlying.symbol} ${row.strikePrice} ${contract.optionType}`,
-    exchange: "NSE",
+    exchange: contract.instrumentKey.startsWith("BSE_FO|") ? "BSE" : "NSE",
     price: contract.marketData.ltp,
     change: contract.marketData.closePrice > 0
       ? ((contract.marketData.ltp - contract.marketData.closePrice) / contract.marketData.closePrice) * 100

@@ -529,7 +529,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const [indicators, setIndicators] = usePersistentChartIndicators(user?.id);
   const [exitQuantity, setExitQuantity] = useState("1");
   const [orders, setOrders] = useState<PaperOrder[]>([]);
-  const sessionCodes = useMemo(() => Array.from(new Set(["NSE","NFO","MCX",
+  const sessionCodes = useMemo(() => Array.from(new Set(["NSE","NFO","BFO","MCX",
     sessionExchange(selected), ...orders.map(sessionExchange), ...priceTasks.filter(task=>task.status === "pending").map(task=>sessionExchange(task.instrument)),
   ])).sort().join(","), [selected.instrumentKey, orders, priceTasks]);
   const sessions = useExchangeSessions(sessionCodes);
@@ -1351,8 +1351,10 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   }, [fnoUnderlying, selected.assetType, spotInstrument]);
   const selectedFnoUnderlying = useMemo<FnoUnderlying | null>(() => {
     if (selected.assetType === "OPTION" || selected.assetType === "FUTURE") return null;
-    if (fnoUnderlying?.instrumentKey === selected.instrumentKey || fnoUnderlying?.symbol === selected.symbol) return fnoUnderlying;
-    return fnoUnderlyings.find((item) => item.instrumentKey === selected.instrumentKey || item.symbol === selected.symbol) ?? null;
+    const listed = fnoUnderlyings.find((item) => item.instrumentKey === selected.instrumentKey);
+    if (listed) return listed;
+    if (fnoUnderlying?.instrumentKey === selected.instrumentKey) return fnoUnderlying;
+    return fnoUnderlyings.find((item) => item.symbol === selected.symbol) ?? null;
   }, [fnoUnderlying, fnoUnderlyings, selected.assetType, selected.instrumentKey, selected.symbol]);
 
   const deltaQuoteSymbols = useMemo(
@@ -2643,7 +2645,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
         }
         setOrders(nextOrders); setBalance(next.balance);
         const entered = next.fills.map((fill): Instrument => ({
-          symbol:fill.symbol, name:fill.instrumentName ?? fill.symbol, exchange:order.market === "metals" ? "MCX" : "NSE",
+          symbol:fill.symbol, name:fill.instrumentName ?? fill.symbol, exchange:futuresExchange(fill),
           instrumentKey:fill.instrumentKey!, price:fill.price, change:0, categories:[], assetType:fill.assetType, optionType:fill.optionType,
           lotSize:fill.lotSize, strikePrice:fill.strikePrice, expiry:fill.expiry, underlyingKey:fill.underlyingKey, underlyingSymbol:fill.underlyingSymbol,
         }));
@@ -2928,12 +2930,12 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       setSpotInstrument(knownSpot ?? {
         symbol: instrument.underlyingSymbol || "SPOT",
         name: instrument.underlyingSymbol || "Underlying spot",
-        exchange: "NSE",
+        exchange: futuresExchange({ instrumentKey: instrument.underlyingKey }),
         price: 0,
         change: 0,
         instrumentKey: instrument.underlyingKey,
         categories: [],
-        assetType: instrument.underlyingKey.startsWith("NSE_INDEX|") ? "INDEX" : "EQUITY",
+        assetType: /^(?:NSE|BSE)_INDEX\|/.test(instrument.underlyingKey) ? "INDEX" : "EQUITY",
       });
     }
   }
@@ -2957,12 +2959,12 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
       setSpotInstrument(knownSpot ?? {
         symbol: instrument.underlyingSymbol || "SPOT",
         name: instrument.underlyingSymbol || "Underlying spot",
-        exchange: "NSE",
+        exchange: futuresExchange({ instrumentKey: instrument.underlyingKey }),
         price: 0,
         change: 0,
         instrumentKey: instrument.underlyingKey,
         categories: [],
-        assetType: instrument.underlyingKey.startsWith("NSE_INDEX|") ? "INDEX" : "EQUITY",
+        assetType: /^(?:NSE|BSE)_INDEX\|/.test(instrument.underlyingKey) ? "INDEX" : "EQUITY",
       });
     }
   }
@@ -3295,7 +3297,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
             <div className="trade-identity-cluster">
               <div className="trade-context-line">
                 <span className={`trade-feed-chip ${selectedQuoteIsFresh && selectedMarketOrdersAllowed ? "live" : "waiting"}`} title={referenceKey ? activeReference?.source : selectedDeltaChartSymbol ? "Delta Exchange India market data" : selectedSessionStatus.message}><i />{selectedIsWatchOnly ? "WATCH" : !selectedMarketOrdersAllowed && !selectedDeltaChartSymbol ? "CLOSED" : selectedQuoteIsFresh ? "LIVE" : "SYNCING"}</span>
-                <span>{selectedVenueLabel === "NSE" || selectedVenueLabel === "MCX" ? "Paper practice" : referenceKey ? "Market data · USD" : "Crypto practice"}</span>
+                <span>{!isGlobalInstrumentKey(selected.instrumentKey) ? "Paper practice" : referenceKey ? "Market data · USD" : "Crypto practice"}</span>
               </div>
               <div ref={tradeSymbolPickerRef} className="instrument-title trade-symbol-picker">
                 <ChartSymbolControls {...chartSymbolControlProps}/>
