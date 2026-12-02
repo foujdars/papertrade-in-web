@@ -13,15 +13,25 @@
   --bracket-stop: var(--red, #e23b4a);
   --bracket-inset: clamp(8px, 12%, 96px);
 }
-.terminal-shell .chart-bracket-tool .risk-line { transform: none; }
-.terminal-shell .chart-bracket-tool .risk-entry-line { border-top: 1px dashed var(--bracket-entry); background: none; color: var(--bracket-entry); }
-.terminal-shell .chart-bracket-tool :is(.risk-target-line, .risk-stop-line) { border-top: 1px dotted currentColor; pointer-events: none; }
+.terminal-shell .chart-bracket-tool .risk-line { transform: none; display: grid; grid-template-columns: minmax(0, 1fr) auto var(--bracket-inset); }
+.terminal-shell .chart-bracket-tool .risk-entry-line { --guide-style: dashed; border-top: 0; background: none; color: var(--bracket-entry); }
+.terminal-shell .chart-bracket-tool :is(.risk-target-line, .risk-stop-line) { --guide-style: dotted; border-top: 0; pointer-events: none; }
 .terminal-shell .chart-bracket-tool .risk-target-line { color: var(--bracket-target); }
 .terminal-shell .chart-bracket-tool .risk-stop-line { color: var(--bracket-stop); }
-.chart-bracket-tool .risk-line::before { content: ""; position: absolute; right: calc(var(--bracket-inset) + 16px); top: min(0px, var(--bracket-offset)); height: max(var(--bracket-offset), calc(0px - var(--bracket-offset))); border-left: 1px dotted currentColor; pointer-events: none; }
+.chart-bracket-tool .risk-line::before,
+.chart-bracket-tool .risk-line::after {
+  content: "";
+  grid-row: 1;
+  align-self: start;
+  border-top: 1px var(--guide-style) var(--guide-color, currentColor);
+  pointer-events: none;
+}
+.chart-bracket-tool .risk-line::before { grid-column: 1; }
+.chart-bracket-tool .risk-line::after { grid-column: 3; }
+.chart-bracket-tool .bracket-pill::after { content: ""; position: absolute; right: 16px; top: calc(50% + min(0px, 0px - var(--bracket-offset)) + clamp(0px, 0px - var(--bracket-offset), 9px)); height: max(0px, abs(var(--bracket-offset)) - 9px); border-left: 1px dotted currentColor; pointer-events: none; }
 .terminal-shell .chart-bracket-tool .bracket-pill {
-  position: absolute; z-index: 2; top: var(--bracket-offset); right: var(--bracket-inset); transform: translateY(-50%);
-  display: flex; align-items: stretch; width: max-content; max-width: calc(100% - var(--bracket-inset) - 4px); height: 28px;
+  position: relative; grid-column: 2; grid-row: 1; z-index: 2; top: var(--bracket-offset); transform: translateY(-50%);
+  display: flex; align-items: stretch; width: max-content; max-width: 100%; height: 28px;
   color: inherit; user-select: none; font-size: 11px; font-variant-numeric: tabular-nums;
 }
 .chart-bracket-tool .bracket-pill::before {
@@ -34,9 +44,9 @@
 .chart-bracket-tool .bracket-entry-details { gap: 3px; }
 .chart-bracket-tool .bracket-preview-pnl { position: absolute; right: 0; top: calc(50% + 10px); pointer-events: none; color: var(--text); }
 .chart-bracket-tool .bracket-pill button { min-width: 26px; cursor: pointer; }
-.terminal-shell .chart-bracket-tool .bracket-unset { border-color: transparent; }
+.terminal-shell .chart-bracket-tool .bracket-unset { --guide-color: transparent; }
 .chart-bracket-tool .bracket-unset .bracket-pill::before { border-style: dashed; }
-.terminal-shell .chart-bracket-tool.bracket-hidden .risk-entry-line { border-color: transparent; }
+.terminal-shell .chart-bracket-tool.bracket-hidden .risk-entry-line { --guide-color: transparent; }
 .chart-bracket-tool.bracket-hidden .risk-entry-line::before { display: none; }
 .chart-bracket-tool .bracket-pill :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 @media (pointer: coarse) {
