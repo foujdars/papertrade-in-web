@@ -2,10 +2,10 @@
 import { Bell, BellOff, Clock3, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTransientBack } from "./useTransientBack";
-import { sessionBoard } from "@/lib/market-sessions";
+import { sessionBoard, type MarketSessionId } from "@/lib/market-sessions";
 import { NOTIFICATION_SETTINGS_EVENT, readNotificationPreferences, saveNotificationPreferences } from "@/lib/notification-preferences";
 
-export function SessionBoard({ variant = "home", intraday = true, hiddenShades = [], onEnableShade, onToggleShade }: { variant?: "home" | "chip"; intraday?: boolean; onEnableShade?: (id: string) => void; hiddenShades?: string[]; onToggleShade?: (id: string) => void }) {
+export function SessionBoard({ variant = "home", intraday = true, enabledShades = [], onToggleShade }: { variant?: "home" | "chip"; intraday?: boolean; enabledShades?: MarketSessionId[]; onToggleShade?: (id: MarketSessionId) => void }) {
   const [now, setNow] = useState(() => Date.now());
   const [alerts, setAlerts] = useState(true);
   const [timesOpen, setTimesOpen] = useState(false);
@@ -30,25 +30,18 @@ export function SessionBoard({ variant = "home", intraday = true, hiddenShades =
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
-  const previouslyActive = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (variant !== "chip") return;
-    const active = new Set(sessionBoard(now).filter(item => item.open).map(item => item.id));
-    for (const id of active) if (!previouslyActive.current.has(id)) onEnableShade?.(id);
-    previouslyActive.current = active;
-  }, [now, variant, onEnableShade]);
   if (variant === "chip") {
     const board = sessionBoard(now);
     const shortName: Record<string, string> = { sydney: "SYD", tokyo: "TYO", india: "IND", london: "LON", newyork: "NY" };
     return (
       <div className="chart-session-row" role="group" aria-label="Session shading">
         {board.map((item) => {
-          const shown = !hiddenShades.includes(item.id);
+          const shown = intraday && enabledShades.includes(item.id);
           return (
             <button
               key={item.id}
               type="button"
-              className={`chart-session-chip${item.open ? " is-open" : ""}${shown ? "" : " shades-off"}`}
+              className={`chart-session-chip${item.open && shown ? " is-open" : ""}${shown ? "" : " shades-off"}`}
               aria-pressed={intraday ? shown : undefined}
               aria-disabled={!intraday}
               title={intraday ? `${item.name} session · ${item.period} IST` : "Session shading is available on all intraday intervals."}

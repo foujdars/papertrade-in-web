@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore, type Dispatch, type SetStateAction }
 import { SMC_LESSONS, type SmcKind } from "./smc-learner";
 import { DEFAULT_CHART_STYLE, isChartStyle, type ChartStyleId } from "./chart-style";
 import { isCompareColor, isCompareMode, sanitizeComparedSymbols, type ComparedSymbol, type CompareMode } from "./chart-compare";
+import { MARKET_SESSIONS, type MarketSessionId } from "./market-sessions";
 
 // Device preferences intentionally apply to every symbol, timeframe and workspace.
 const KEY = "papertrade-chart-view-v1";
@@ -21,16 +22,16 @@ type Preferences = {
   comparedSymbols: ComparedSymbol[];
   compareMode: CompareMode;
   primaryLineColor: string;
-  sessionShades: boolean;
-  hiddenSessionShades: string[];
+  enabledSessionShades: MarketSessionId[];
 };
-const SESSION_IDS = ["sydney", "tokyo", "india", "london", "newyork"];
-const DEFAULTS: Preferences = { magnet: false, hidden: false, smcFilters: GROUPS, smcRange: false, smcLesson: "FVG", drawingFavorites: ["trend-line", "parallel-channel", "horizontal-ray", "rectangle", "vertical-line", "horizontal-line", "volume-profile", "anchored-volume-profile", "session-volume-profile", "price-range", "fib-retracement"], showDrawingFavorites: true, chartStyle: DEFAULT_CHART_STYLE, comparedSymbols: [], compareMode: "percent", primaryLineColor: "#2962FF", sessionShades: true, hiddenSessionShades: [] };
+const SESSION_IDS = MARKET_SESSIONS.map(session => session.id);
+const DEFAULTS: Preferences = { magnet: false, hidden: false, smcFilters: GROUPS, smcRange: false, smcLesson: "FVG", drawingFavorites: ["trend-line", "parallel-channel", "horizontal-ray", "rectangle", "vertical-line", "horizontal-line", "volume-profile", "anchored-volume-profile", "session-volume-profile", "price-range", "fib-retracement"], showDrawingFavorites: true, chartStyle: DEFAULT_CHART_STYLE, comparedSymbols: [], compareMode: "percent", primaryLineColor: "#2962FF", enabledSessionShades: [] };
 let snapshot = DEFAULTS;
 let cachedRaw: string | null | undefined;
 
 function normalize(value: unknown): Preferences {
   const v = value && typeof value === "object" ? value as Partial<Preferences> : {};
+  const enabled = v.enabledSessionShades;
   return {
     magnet: v.magnet === true,
     hidden: v.hidden === true,
@@ -44,8 +45,8 @@ function normalize(value: unknown): Preferences {
     comparedSymbols: sanitizeComparedSymbols(v.comparedSymbols),
     compareMode: isCompareMode(v.compareMode) ? v.compareMode : "percent",
     primaryLineColor: isCompareColor(v.primaryLineColor) ? v.primaryLineColor : "#2962FF",
-    sessionShades: v.sessionShades !== false,
-    hiddenSessionShades: Array.isArray(v.hiddenSessionShades) ? SESSION_IDS.filter((id) => v.hiddenSessionShades!.includes(id)) : [],
+    // Legacy preferences treated every session as enabled by default.
+    enabledSessionShades: Array.isArray(enabled) ? SESSION_IDS.filter(id => enabled.includes(id)) : DEFAULTS.enabledSessionShades,
   };
 }
 
