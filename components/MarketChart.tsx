@@ -633,7 +633,7 @@ export function MarketChart({
   const [chartSettingsOpen,setChartSettingsOpen]=useState(false);
   const [dataWindowOpen,setDataWindowOpen]=useState(false);
   const [localObjectsOpen,setLocalObjectsOpen]=useState(false);
-  const [dismissedObjectsToken,setDismissedObjectsToken]=useState<number|null>(null);
+  const [dismissedObjectsAction, setDismissedObjectsAction] = useState<ChartActionRequest>();
   const desktopAppliedRef=useRef<{chart:IChartApi;settings:typeof desktopSettings}|null>(null);
   const [advancedPine, setAdvancedPine] = useState(false);
   const advancedPineRef = useRef(false);
@@ -824,8 +824,8 @@ export function MarketChart({
   const rememberStudyDrawingsRef = useRef<(next: StudyDrawing[]) => void>(() => {});
   const cancelInProgressRef = useRef<() => void>(() => {});
   const studyPaneRefreshRef = useRef<(() => void) | null>(null);
-  const objectsOpen = localObjectsOpen || chartAction?.token !== dismissedObjectsToken && chartAction?.type === "drawing-list" && (!chartAction.instrumentKey || chartAction.instrumentKey === instrument.instrumentKey) && (!chartAction.timeframe || chartAction.timeframe === timeframe);
-  const closeObjects = () => {setLocalObjectsOpen(false);setDismissedObjectsToken(chartAction?.token??null);onDrawingListClose?.();};
+  const objectsOpen = localObjectsOpen || chartAction !== dismissedObjectsAction && chartAction?.type === "drawing-list" && (!chartAction.instrumentKey || chartAction.instrumentKey === instrument.instrumentKey) && (!chartAction.timeframe || chartAction.timeframe === timeframe);
+  const closeObjects = () => {setLocalObjectsOpen(false);setDismissedObjectsAction(chartAction);onDrawingListClose?.();};
   const [, setObjectsRevision] = useState(0);
   const drawingTapRef = useRef<{id:string;time:number}|null>(null);
   useEffect(() => { setEditingDrawing(null); }, [instrument.instrumentKey,timeframe]);
@@ -3966,16 +3966,16 @@ export function MarketChart({
               const target = level === "target";
               const label = target ? "take profit" : "stop loss";
               const saved = target ? orderTool.targetPrice : orderTool.stopLossPrice;
-              const dragging = preview?.level === level;
-              const price = dragging ? preview.price : saved;
+              const price = preview?.level === level ? preview.price : saved;
+              const amount = price > 0 ? formatRiskPnl(orderToolPnl(orderTool, price)) : null;
               const formatted = price.toLocaleString(orderTool.currency === "USD" ? "en-US" : "en-IN", {
                 minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, (orderTool.tickSize ?? .01).toFixed(10).replace(/0+$/, "").split(".")[1]?.length ?? 0),
               });
               return <div key={level} className={`risk-line ${target ? "risk-target-line" : "risk-stop-line"} ${price > 0 ? "" : "bracket-unset"}`} style={bracketStyle(level)}>
                 <div className="bracket-pill">
                   <div className="bracket-grip" role="slider" tabIndex={0} aria-label={`Drag ${label} price`} aria-orientation="vertical"
-                    aria-valuenow={price || undefined} aria-valuetext={price > 0 ? `${orderTool.currency ?? "INR"} ${formatted}` : "Not set. Drag or use the arrow keys."}
-                    title={`Drag ${label}${price > 0 ? ` · ${formatRiskPnl(orderToolPnl(orderTool, price))}` : ""}`}
+                    aria-valuenow={price || undefined} aria-valuetext={amount ? `${amount} at ${orderTool.currency ?? "INR"} ${formatted}` : "Not set. Drag or use the arrow keys."}
+                    title={`Drag ${label}${amount ? ` · Trigger price ${orderTool.currency ?? "INR"} ${formatted}` : ""}`}
                     onPointerDown={event => beginRiskDrag(level, top, event)}
                     onPointerMove={event => moveRiskDrag(level, event)}
                     onPointerUp={event => endRiskDrag(level, event)}
@@ -3989,8 +3989,7 @@ export function MarketChart({
                       const next = bracketPrice(raw, level, orderTool);
                       if (next !== null && next !== price) onOrderToolChange?.(level, next, true);
                     }}>
-                    <b>{target ? "TP" : "SL"}</b><span>{price > 0 ? formatted : "Drag"}</span>
-                    {dragging && <span className="bracket-preview-pnl">{compactRiskPnl(orderToolPnl(orderTool, price))}</span>}
+                    <b>{target ? "Target" : "Stop Loss"}</b><span>{amount ?? "Drag to set"}</span>
                   </div>
                   {saved > 0 && <button type="button" aria-label={`Remove ${label}`} onClick={() => onOrderToolChange?.(level, 0, true)}>×</button>}
                 </div>

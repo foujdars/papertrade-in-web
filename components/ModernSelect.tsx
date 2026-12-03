@@ -53,7 +53,7 @@ export function ModernSelect<T extends string>({ label, ariaLabel = label, value
   return <div className="modern-select">
     {!hideLabel && <span className="modern-select-label" id={`${id}-label`}>{label}</span>}
     <button ref={trigger} type="button" disabled={disabled} className="modern-select-trigger" aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open} aria-controls={`${id}-dialog`} onClick={openChoices} onKeyDown={event => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); openChoices(); } }}><span>{triggerLabel ?? chosen?.label ?? "Choose"}</span><ChevronDown size={15} aria-hidden="true" /></button>
-    {open && <AppDialog id={`${id}-dialog`} className="modern-select-dialog" style={position} labelledBy={`${id}-title`} returnFocus={trigger} initialFocus='[aria-selected="true"]:not(:disabled)' onClose={() => setOpen(false)}>
+    {open && <AppDialog id={`${id}-dialog`} className="modern-select-dialog" style={position} labelledBy={`${id}-title`} returnFocus={trigger} containEscape initialFocus='[aria-selected="true"]:not(:disabled)' onClose={() => setOpen(false)}>
       <div className="modern-select-content">
         <div className="modern-select-handle" aria-hidden="true" />
         <header><div><h3 id={`${id}-title`}>{label}</h3></div><button type="button" aria-label={`Close ${label.toLowerCase()} choices`} onClick={() => setOpen(false)}><X size={20} /></button></header>

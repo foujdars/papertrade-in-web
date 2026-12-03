@@ -10,18 +10,10 @@ import {
   CandlestickChart,
   ChevronDown,
   GitCompareArrows,
-  Eye,
-  EyeOff,
   Fullscreen,
   History,
-  Layers3,
-  Lock,
-  LockOpen,
-  Magnet,
-  MousePointer2,
   Redo2,
   Search,
-  Trash2,
   Undo2,
   X,
 } from "lucide-react";
@@ -32,7 +24,7 @@ import { Capacitor } from "@capacitor/core";
 import { MarketChart, type ChartAction, type ChartActionRequest, type ChartIndicators, type DrawingTool, type FeedStatus } from "@/components/MarketChart";
 import { DrawingToolLibrary } from "@/components/DrawingToolLibrary";
 import { DRAWING_TOOL_CATALOG } from "@/components/MarketChart";
-import { DrawingToolIcon, QUICK_DRAWING_TOOLS } from "./DrawingToolIcons";
+import { ChartDrawingToolbar } from "./ChartDrawingToolbar";
 import { ChartFunctionMenu } from "@/components/ChartFunctionMenu";
 import { ChartStyleMenu } from "@/components/ChartStyleMenu";
 import { CompareSymbolPicker } from "@/components/CompareSymbolPicker";
@@ -366,18 +358,20 @@ export function AdvancedChartWorkspace({
       </nav>
 
       <section className="advanced-chart-shell">
-        <aside className="advanced-drawing-tools" aria-label="Drawing tools">
-          <button className={activeTool === "cursor" ? "active" : ""} onClick={() => selectTool("cursor")} title="Cursor" aria-label="Cursor"><MousePointer2 size={19} /></button>
-          {QUICK_DRAWING_TOOLS.map(({ id, label }) => (
-            <button key={id} className={activeTool === id ? "active" : ""} onClick={() => selectTool(id)} title={label} aria-label={label} aria-pressed={activeTool === id}><DrawingToolIcon tool={id} /></button>
-          ))}
-          <button className="all-drawing-tools" onClick={() => setShowDrawingLibrary(true)} title="Full drawing tools library" aria-label={`All ${DRAWING_TOOL_CATALOG.length} drawing tools`}><Layers3 size={19} /><small>{DRAWING_TOOL_CATALOG.length}</small></button>
-          <span />
-          <button className={magnet ? "active" : ""} onClick={() => setMagnet((value) => !value)} title="Magnet mode"><Magnet size={19} /></button>
-          <button className={drawingsLocked ? "active" : ""} onClick={() => setDrawingsLocked((value) => !value)} title={drawingsLocked ? "Unlock drawings" : "Lock drawings"}>{drawingsLocked ? <Lock size={19} /> : <LockOpen size={19} />}</button>
-          <button className={drawingsHidden ? "active" : ""} onClick={() => setDrawingsHidden((value) => !value)} title={drawingsHidden ? "Show drawings" : "Hide drawings"}>{drawingsHidden ? <EyeOff size={19} /> : <Eye size={19} />}</button>
-          <button className="danger" onClick={() => setClearSignal((value) => value + 1)} title="Delete all drawings"><Trash2 size={19} /></button>
-        </aside>
+        <ChartDrawingToolbar
+          className="advanced-drawing-tools"
+          activeTool={activeTool}
+          magnet={magnet}
+          locked={drawingsLocked}
+          hidden={drawingsHidden}
+          onSelect={selectTool}
+          onAllTools={() => setShowDrawingLibrary(true)}
+          onOpenObjects={() => setChartAction(current => ({ type: "drawing-list", token: (current?.token ?? 0) + 1, instrumentKey: instrument.instrumentKey, timeframe }))}
+          onToggleMagnet={() => setMagnet(value => !value)}
+          onToggleLock={() => setDrawingsLocked(value => !value)}
+          onToggleHidden={() => setDrawingsHidden(value => !value)}
+          onClear={() => setClearSignal(value => value + 1)}
+        />
         <div className="advanced-chart-canvas">
           {showDrawingLibrary && <DrawingToolLibrary activeTool={activeTool} onSelect={selectTool} onClose={() => setShowDrawingLibrary(false)} />}
           {showChartFunctions && <ChartFunctionMenu indicators={indicators} onToggleIndicator={toggleIndicator} onDrawing={selectTool} onAction={(type: ChartAction) => setChartAction((current) => ({ type, token: (current?.token ?? 0) + 1 }))} onClose={() => setShowChartFunctions(false)} />}
@@ -400,6 +394,7 @@ export function AdvancedChartWorkspace({
             visibleBars={visibleBars}
             indicators={indicators}
             chartAction={chartAction}
+            onDrawingListClose={() => setChartAction(undefined)}
             onPrice={handlePrice}
             onFeedStatus={handleFeedStatus}
           />

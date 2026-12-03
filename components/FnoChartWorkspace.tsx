@@ -132,7 +132,7 @@ export function FnoChartWorkspace({
   const [clearSignal, setClearSignal] = useState(0);
   const [undoSignal, setUndoSignal] = useState(0);
   const [redoSignal, setRedoSignal] = useState(0);
-  const [toolbarCollapsed, setToolbarCollapsed] = useState(true);
+  const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
   const underlyingSymbol = option.underlyingSymbol || topInstrument.underlyingSymbol || topInstrument.symbol;
   const optionLabel = `${option.expiry ? new Date(`${option.expiry}T00:00:00`).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : ""} ${option.strikePrice?.toLocaleString("en-IN") ?? ""}`.trim();
   const lots = Math.max(1, Math.round(quantity / lotSize));
@@ -154,6 +154,7 @@ export function FnoChartWorkspace({
         onToggleCollapsed={() => setToolbarCollapsed((value) => !value)}
         onSelect={(tool) => { setActiveTool(tool); setToolSignal((value) => value + 1); }}
         onAllTools={() => setDrawingMenuOpen(true)}
+        onOpenObjects={() => setChartAction(current => ({ type: "drawing-list", token: (current?.token ?? 0) + 1, instrumentKey: option.instrumentKey, timeframe }))}
         onToggleMagnet={() => setMagnet((value) => !value)}
         onUndo={() => setUndoSignal((value) => value + 1)}
         onRedo={() => setRedoSignal((value) => value + 1)}
@@ -202,6 +203,7 @@ export function FnoChartWorkspace({
               redoSignal={redoSignal}
               indicators={indicators}
               chartAction={chartAction}
+              onDrawingListClose={() => setChartAction(undefined)}
               chartTheme={chartTheme}
               onChartTap={onToggleTradeDock}
               onFeedStatus={() => undefined}
@@ -246,6 +248,7 @@ export function FnoChartWorkspace({
               redoSignal={redoSignal}
               indicators={indicators}
               chartAction={chartAction}
+              onDrawingListClose={() => setChartAction(undefined)}
               chartTheme={chartTheme}
               onChartTap={onToggleTradeDock}
               orderTool={orderTool}

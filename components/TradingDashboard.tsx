@@ -572,7 +572,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const [fnoListOpen, setFnoListOpen] = useState(false);
   const [fnoListQuoteKeys, setFnoListQuoteKeys] = useState<string[]>([]);
   const [marketScannerQuoteKeys, setMarketScannerQuoteKeys] = useState<string[]>([]);
-  const [tradeToolbarCollapsed, setTradeToolbarCollapsed] = useState(true);
+  const [tradeToolbarCollapsed, setTradeToolbarCollapsed] = useState(false);
   const [pnlOpen, setPnlOpen] = useState(false);
   const [pnlTradeMenuId, setPnlTradeMenuId] = useState<string | null>(null);
   const [tradeSelection, setTradeSelection] = useState<{ scope: string; ids: string[] } | null>(null);
@@ -3338,7 +3338,6 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
           <div className="chart-body">
             {!desktopChartBrowser && <ChartFavouriteButton instrument={selected} saved={customWatchlists.some(list => list.symbols.includes(selected.symbol))} onClick={() => openWatchlistPicker(selected)}/>}
             <ChartDrawingToolbar
-              libraryInHeader
               activeTool={activeTool}
               magnet={magnet}
               locked={drawingsLocked}
@@ -3347,6 +3346,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
               onToggleCollapsed={() => { if (desktopBrowser) setDesktopDrawingCollapsed(value => !value); else setTradeToolbarCollapsed(value => !value); }}
               onSelect={(tool) => { setActiveTool(tool); setToolSignal((value) => value + 1); }}
               onAllTools={() => setShowDrawingLibrary(true)}
+              onOpenObjects={() => setChartAction(current => ({ type: "drawing-list", token: (current?.token ?? 0) + 1, instrumentKey: selected.instrumentKey, timeframe }))}
               onToggleMagnet={() => setMagnet((value) => !value)}
               onUndo={() => setUndoSignal((value) => value + 1)}
               onRedo={() => setRedoSignal((value) => value + 1)}

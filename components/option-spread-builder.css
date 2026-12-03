@@ -282,9 +282,13 @@
   .terminal-shell .fno-chart-with-tools > header > :first-child > span { flex: none; }
 }
 .terminal-shell .option-chain-sheet:has(.option-sheet-book) { grid-template-rows: 22px auto auto minmax(0,1fr); }
-.option-sheet-book { overflow: hidden; min-height: 0; display: flex; flex-direction: column; }
+.option-sheet-header .modern-select-label { font-size: 10px; font-weight: 700; }
+.terminal-shell .option-sheet-header .modern-select-trigger { min-width: 92px; }
+.terminal-shell .option-sheet-header .option-sheet-close { color: var(--ink); background: var(--soft); border-color: var(--line); }
+.option-sheet-handle span { background: var(--muted); }
+.option-sheet-book { color: var(--ink); background: var(--surface); overflow: hidden; min-height: 0; display: flex; flex-direction: column; }
 .chain-sheet-tools, .basket-title, .basket-total { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.chain-sheet-tools { justify-content: end; padding: 4px 8px 8px; }
+.chain-sheet-tools { justify-content: end; padding: 6px 10px; background: var(--soft); border-bottom: 1px solid var(--line); }
 .chain-sheet-tools > button { min-height: 34px; padding-inline: 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); }
 .chain-grid-scroll { position: relative; max-height: min(58dvh,580px); min-width: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 9px; }
 .option-sheet-book > .chain-grid-scroll { max-height: none; height: 100%; border-radius: 0; }
@@ -340,10 +344,26 @@
   .basket-chain { padding: 8px; }.basket-title h2 { font-size: 15px; }
 }
 
-.chain-order-dialog { width: min(350px,calc(100% - 24px)); padding: 18px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
-.chain-order-dialog h2 { margin: 0; font-size: 18px; }.chain-order-dialog p { margin: 8px 0; font-size: 13px; }
-.chain-order-dialog label { display: grid; gap: 5px; font-size: 12px; }.chain-order-dialog input { min-height: 38px; padding-inline: 8px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; }
-.chain-order-dialog .basket-primary { width: 100%; padding: 9px; background: var(--purple); color: white; border: 0; border-radius: 7px; }
+.app-dialog.chain-order-dialog {
+  --order-inset-top: max(16px, env(safe-area-inset-top, 0px));
+  --order-inset-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  inset: var(--order-inset-top) max(12px, env(safe-area-inset-right, 0px)) var(--order-inset-bottom) max(12px, env(safe-area-inset-left, 0px));
+  width: min(380px, calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  height: fit-content;
+  max-height: calc(100dvh - var(--order-inset-top) - var(--order-inset-bottom));
+  margin: auto;
+  padding: 18px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.terminal-shell[data-platform="android"] .chain-order-dialog { --order-inset-top: max(28px, env(safe-area-inset-top, 0px)); }
+.chain-order-dialog h2 { margin: 0; font-size: 18px; }
+.chain-order-dialog p { margin: 8px 0; font-size: 13px; }
+.chain-order-dialog label { display: grid; gap: 5px; font-size: 12px; }
+.chain-order-dialog input { min-height: 44px; padding-inline: 10px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 16px; }
+.chain-order-dialog .basket-primary { width: 100%; min-height: 44px; padding: 9px; background: var(--purple); color: var(--app-on-accent, #fff); border: 0; border-radius: 8px; }
 .chain-contract[data-current="true"] { box-shadow: inset 0 -2px var(--purple); border-radius: 4px; }
 
 .terminal-shell .metal-chart-dialog {

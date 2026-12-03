@@ -42,7 +42,6 @@
 .chart-bracket-tool .bracket-pill > * { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 0 3px; border: 0; background: transparent; color: inherit; font: inherit; white-space: nowrap; pointer-events: auto; }
 .chart-bracket-tool .bracket-grip { gap: 3px; cursor: ns-resize; touch-action: none; }
 .chart-bracket-tool .bracket-entry-details { gap: 3px; }
-.chart-bracket-tool .bracket-preview-pnl { position: absolute; right: 0; top: calc(50% + 10px); pointer-events: none; color: var(--text); }
 .chart-bracket-tool .bracket-pill button { min-width: 26px; cursor: pointer; }
 .terminal-shell .chart-bracket-tool .bracket-unset { --guide-color: transparent; }
 .chart-bracket-tool .bracket-unset .bracket-pill::before { border-style: dashed; }

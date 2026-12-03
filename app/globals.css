@@ -1340,17 +1340,8 @@ body.resizing-option-charts iframe, body.resizing-option-charts canvas { pointer
 .terminal-shell[data-theme="neon"] .fno-timeframe-menu nav button.active,
 .terminal-shell[data-theme="neon"] .fno-chart-menu-tabs > button.active { color: #fff; border-color: var(--purple); background: #35235e; }
 
-/* The option chain is deliberately independent from the terminal theme so it can never collapse into raw text. */
 .option-sheet-backdrop { z-index: 130; }
-.option-sheet-backdrop .option-chain-sheet { --ink: #252a39; --muted: #747c8f; --line: #e4e6ed; --surface: #fff; --soft: #f7f8fb; --purple: #434c61; --purple-soft: #f0f1f5; --green: #079b88; --red: #d73a5e; contain: layout paint; color-scheme: light; color: #252a39; border-color: #dfe2ea; background: #fff; }
-.option-sheet-backdrop .option-sheet-header,
-.option-sheet-backdrop .option-sheet-columns,
-.option-sheet-backdrop .option-sheet-row { border-color: #e4e6ed; }
-.option-sheet-backdrop .option-sheet-header select { color: #252a39; border-color: #dfe2ea; background: #f7f8fb; }
-.option-sheet-backdrop .option-sheet-list { color: #252a39; background: #fff; }
-.option-sheet-backdrop .option-sheet-row { background: #fff; }
-.option-sheet-backdrop .option-sheet-row.atm { background: #f0f1f5; box-shadow: inset 3px 0 #434c61, inset -3px 0 #434c61; }
-.option-sheet-backdrop .option-sheet-row > button { color: #252a39; background: transparent; }
+.option-sheet-backdrop .option-chain-sheet { contain: layout paint; }
 
 @media (max-width: 760px) {
   .fno-focus-workspace { inset: var(--mobile-header-height) 0 calc(56px + env(safe-area-inset-bottom, 0px)); padding: 1px 0 0; }
