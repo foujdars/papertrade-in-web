@@ -5,6 +5,7 @@ import ts from "typescript";
 import { SMC_LESSONS } from "../lib/smc-learner.ts";
 import { DEFAULT_CHART_STYLE, isChartStyle } from "../lib/chart-style.ts";
 import { isCompareColor, isCompareMode, sanitizeComparedSymbols } from "../lib/chart-compare.ts";
+import { MARKET_SESSIONS } from "../lib/market-sessions.ts";
 
 const code = ts.transpileModule(await readFile(new URL("../lib/chart-view-preferences.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const KEY = "papertrade-chart-view-v1";
@@ -23,6 +24,7 @@ function device(initial = null) {
       if (id === "./smc-learner") return { SMC_LESSONS };
       if (id === "./chart-style") return { DEFAULT_CHART_STYLE, isChartStyle };
       if (id === "./chart-compare") return { sanitizeComparedSymbols, isCompareColor, isCompareMode };
+      if (id === "./market-sessions") return { MARKET_SESSIONS };
       return {};
     }, exports, window, storage);
     return exports.useChartPreference;
@@ -73,12 +75,22 @@ test("partial and invalid preferences are sanitized; defaults only fill missing 
   assert.deepEqual(use("comparedSymbols")[0], []);
   assert.equal(use("compareMode")[0], "percent");
   assert.equal(use("primaryLineColor")[0], "#2962FF");
-  assert.equal(use("sessionShades")[0], true);
-  use("sessionShades")[1](false);
-  assert.equal(d.load()("sessionShades")[0], false);
+  assert.deepEqual(use("enabledSessionShades")[0], []);
   d.external("bad json");
   assert.equal(use("hidden")[0], false);
   assert.equal(use("smcFilters")[0].length, 5);
+});
+
+test("session shading starts off for new and legacy devices and persists explicit selections", () => {
+  assert.deepEqual(device().load()("enabledSessionShades")[0], []);
+  const d = device(JSON.stringify({ sessionShades: true, hiddenSessionShades: ["india"], magnet: true }));
+  const use = d.load();
+  assert.deepEqual(use("enabledSessionShades")[0], []);
+  use("enabledSessionShades")[1](["newyork", "india", "india", "unknown"]);
+  assert.deepEqual(d.load()("enabledSessionShades")[0], ["india", "newyork"]);
+  assert.equal(d.load()("magnet")[0], true);
+  use("enabledSessionShades")[1]([]);
+  assert.deepEqual(d.load()("enabledSessionShades")[0], []);
 });
 
 test("functional updates share current state and blocked storage retains session choices", () => {

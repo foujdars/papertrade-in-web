@@ -2,9 +2,16 @@ const fs=require('fs'),http=require('http'),esbuild=require('esbuild'),assert=re
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 (async()=>{
  const bundle=await esbuild.build({entryPoints:['tests/browser/drawing-studio.fixture.jsx'],bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'mock-platform-feed',setup(b){
+  b.onResolve({filter:/PineCodeEditor$/},()=>({path:'editor',namespace:'qa'}));
   b.onResolve({filter:/upstox-live-feed$/},()=>({path:'feed',namespace:'qa'}));
   b.onResolve({filter:/^@capacitor\/core$/},()=>({path:'native',namespace:'qa'}));
-  b.onLoad({filter:/.*/,namespace:'qa'},a=>({contents:a.path==='feed'?'export async function openUpstoxLiveFeed(){return ()=>{}}':'export const Capacitor={getPlatform:()=>"android",isNativePlatform:()=>true}; export const registerPlugin=()=>({});',loader:'js'}));
+  b.onLoad({filter:/^editor$/,namespace:'qa'},()=>({contents:'export function PineCodeEditor(){return null}',loader:'js'}));
+  b.onLoad({filter:/^(feed|native)$/,namespace:'qa'},a=>({contents:a.path==='feed'?'export async function openUpstoxLiveFeed(){return ()=>{}}':`
+    export const Capacitor={getPlatform:()=>"android",isNativePlatform:()=>true};
+    export const registerPlugin=()=>({});
+    export const SystemBars={setStyle:async()=>{},show:async()=>{}};
+    export const SystemBarsStyle={Dark:"DARK",Light:"LIGHT"};
+  `,loader:'js'}));
  }}]});
  const css=[...fs.readFileSync('app/layout.tsx','utf8').matchAll(/import "\.\/(.+\.css)"/g)].map(([,f])=>fs.readFileSync('app/'+f,'utf8')).join('\n').replace(/@import[^;]+;/g,'');
  const start=Date.parse('2026-09-18T09:15:00+05:30')/1000;
@@ -34,19 +41,44 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
    await page.setViewportSize({width,height:844});const b=await dialog.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=width+1);assert.equal(await dialog.evaluate(e=>e.scrollWidth>e.clientWidth+1),false);
    if(width===390)await page.screenshot({path:'outputs/drawing-favorites.png'});
   }
-  await page.setViewportSize({width:390,height:844});await page.getByLabel('Search drawing tools').fill('short position');assert.equal(await dialog.locator('.drawing-tile').count(),1);
+  await page.setViewportSize({width:390,height:844});await page.getByLabel('Search drawing tools').fill('short position');assert.equal(await dialog.locator('.drawing-tool-select').count(),1);
   await dialog.getByRole('button',{name:'Short Position',exact:true}).click();assert.equal(await page.locator('[data-active]').textContent(),'short-position');await page.getByRole('button',{name:'Cursor',exact:true}).click();
-  await open();await dialog.getByRole('button',{name:'Patterns',exact:true}).click();assert.equal(await dialog.locator('.drawing-tile').count(),14);await page.screenshot({path:'outputs/drawing-patterns.png'});
+  await open();await dialog.getByRole('button',{name:'Patterns',exact:true}).click();assert.equal(await dialog.locator('.drawing-tool-select').count(),14);await page.screenshot({path:'outputs/drawing-patterns.png'});
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await page.getByRole('button',{name:'Theme',exact:true}).click();await open();await page.screenshot({path:'outputs/drawing-favorites-dark.png'});
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+  const groupTrigger=page.getByRole('button',{name:'Gann and Fibonacci',exact:true});
+  assert.equal(await groupTrigger.locator('svg').count(),1);
+  await groupTrigger.tap();
+  const group=page.getByRole('dialog',{name:'Gann and Fibonacci',exact:true});
+  await group.waitFor();
+  const bounds=await group.boundingBox();
+  const footer=await page.locator('.permanent-trade-footer').boundingBox();
+  assert.equal(bounds.x,0);assert.equal(bounds.width,390);assert.equal(bounds.y+bounds.height,footer.y);
+  assert.ok(await group.locator('.drawing-studio-content').evaluate(el=>el.scrollHeight>el.clientHeight));
+  const pitchfork=group.getByRole('button',{name:"Favorite Andrews' Pitchfork",exact:true});
+  await pitchfork.tap();
+  assert.equal(await group.getByRole('button',{name:"Unfavorite Andrews' Pitchfork",exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('[data-active]').textContent(),'cursor');
+  await page.keyboard.press('Escape');await group.waitFor({state:'hidden'});
+  assert.equal(await groupTrigger.evaluate(el=>el===document.activeElement),true);
+  await page.getByRole('button',{name:'Favorites',exact:true}).tap();
+  const favorites=page.getByRole('dialog',{name:'Favorites',exact:true});
+  await favorites.getByRole('button',{name:"Andrews' Pitchfork",exact:true}).tap();
+  await favorites.waitFor({state:'hidden'});
+  assert.equal(await page.locator('[data-active]').textContent(),'andrews-pitchfork');
+  await page.getByRole('button',{name:'Cursor',exact:true}).tap();
   // Place a five-anchor manual pattern through the same relative-drag interaction as a phone.
   await open();await dialog.getByRole('button',{name:'Patterns',exact:true}).click();await dialog.getByRole('button',{name:'XABCD Pattern',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('.drawing-crosshair').hidden);
   const host=await page.locator('.lightweight-chart').boundingBox();
+  const cdp=await page.context().newCDPSession(page);
   for(const [x,y] of [[40,290],[80,180],[120,270],[160,215],[205,330]]){
    const aim=await page.locator('.drawing-crosshair').evaluate(e=>({x:parseFloat(e.style.getPropertyValue('--aim-x')),y:parseFloat(e.style.getPropertyValue('--aim-y'))}));
-   await page.mouse.move(host.x+130,host.y+300);await page.mouse.down();await page.mouse.move(host.x+130+x-aim.x,host.y+300+y-aim.y,{steps:8});await page.mouse.up();
-   await page.mouse.click(host.x+130,host.y+300);
+   const finger={x:host.x+130,y:host.y+300};
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[finger]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:finger.x+x-aim.x,y:finger.y+y-aim.y}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await page.touchscreen.tap(finger.x,finger.y);
   }
   await page.waitForFunction(()=>document.querySelector('[data-active]').textContent==='cursor');
   const pattern=await page.evaluate(()=>window.qaManager.getAllDrawings().find(d=>d.type==='xabcd-pattern')?.toJSON());

@@ -91,7 +91,7 @@ import { openUpstoxLiveFeed } from "@/lib/upstox-live-feed";
 import { exponentialBackoffMs } from "@/lib/reconnect-backoff";
 import { ChartAlertLevels } from "@/components/ChartAlertLevels";
 import { SessionBoard } from "./SessionBoard";
-import { sessionIntervals } from "@/lib/market-sessions";
+import { sessionIntervals, type MarketSessionId } from "@/lib/market-sessions";
 import type { DrawingAlertSource, PriceTask } from "@/lib/price-actions";
 import { formatCandleChange, selectCandleLegend } from "@/lib/candle-legend";
 import { applyCandleTick, reconcileLiveCandles, validCandleTick, liveCandleBucket, LIVE_INTERVALS as LIVE_TIMEFRAME_SECONDS, type CandleTick } from "@/lib/live-candles";
@@ -594,7 +594,7 @@ export function MarketChart({
   useEffect(()=>{primaryLineColorRef.current=primaryLineColor;chartThemeRef.current=chartTheme;},[primaryLineColor,chartTheme]);
   const [comparedSymbols, setComparedSymbols] = useChartPreference("comparedSymbols");
   const [compareMode] = useChartPreference("compareMode");
-  const [hiddenSessionShades, setHiddenSessionShades] = useChartPreference("hiddenSessionShades");
+  const [enabledSessionShades, setEnabledSessionShades] = useChartPreference("enabledSessionShades");
   const chartStyleRef = useRef(chartStyle);
   chartStyleRef.current = chartStyle;
   const studySettingsRef = useRef(studySettings); studySettingsRef.current = studySettings;
@@ -730,7 +730,7 @@ export function MarketChart({
   const profileOverlay = useRef<ChartProfileOverlay | null>(null);
   const [chartGeneration, setChartGeneration] = useState(0);
   const sessionShadeRefreshRef = useRef<(() => void) | null>(null);
-  const [sessionShades, setSessionShades] = useState<Array<{ key: string; left: number; width: number; color: string; edges: Array<{ x: number; label: string }> }>>([]);
+  const [sessionShades, setSessionShades] = useState<Array<{ id: MarketSessionId; key: string; left: number; width: number; color: string; edges: Array<{ x: number; label: string }> }>>([]);
   const studyRenderer = useRef<ChartStudyRenderer | null>(null);
   const drawingManager = useRef<DrawingManager | null>(null);
   const drawingRegistry = useRef<ReturnType<typeof createChartDrawingRegistry> | null>(null);
@@ -3057,7 +3057,7 @@ export function MarketChart({
   }, [primaryLineColor, chartGeneration]);
 
   useEffect(() => {
-    if (!chartGeneration || CALENDAR_TIMEFRAMES.has(timeframe)) {
+    if (!chartGeneration || !enabledSessionShades.length || CALENDAR_TIMEFRAMES.has(timeframe)) {
       setSessionShades([]);
       return;
     }
@@ -3115,14 +3115,12 @@ export function MarketChart({
         const spacing = scale.options().barSpacing ?? 6;
         return x + ((epochSeconds - anchor.time) / barSeconds) * spacing;
       };
-      const hidden = new Set(hiddenSessionShades);
       const periodFrom = Math.floor((from - shift) / 86400) * 86400 * 1000;
       const periodTo = (Math.floor((to - shift) / 86400) + 1) * 86400 * 1000;
       if (!intervalCache || intervalCache.from !== periodFrom || intervalCache.to !== periodTo) {
-        intervalCache = { from: periodFrom, to: periodTo, intervals: sessionIntervals(periodFrom, periodTo) };
+        intervalCache = { from: periodFrom, to: periodTo, intervals: sessionIntervals(periodFrom, periodTo).filter(interval => enabledSessionShades.includes(interval.id)) };
       }
       const next = intervalCache.intervals.flatMap((interval) => {
-        if (hidden.has(interval.id)) return [];
         const startX = at(interval.start / 1000);
         const endX = at(interval.end / 1000);
         if (startX == null || endX == null) return [];
@@ -3134,7 +3132,7 @@ export function MarketChart({
           startX >= 4 && startX <= plotWidth - 4 ? { x: startX, label: edgeLabel(interval.start) } : null,
           endX >= 4 && endX <= plotWidth - 4 ? { x: endX, label: edgeLabel(interval.end) } : null,
         ].filter((edge): edge is { x: number; label: string } => edge !== null);
-        return [{ key: `${interval.id}-${interval.start}`, left, width: band, color: interval.color, edges }];
+        return [{ id: interval.id, key: `${interval.id}-${interval.start}`, left, width: band, color: interval.color, edges }];
       });
       let lastEdge = -Infinity;
       const readableEdges = new Set(next.flatMap(shade => shade.edges).sort((a,b) => a.x-b.x).filter(edge => {
@@ -3162,7 +3160,7 @@ export function MarketChart({
       if (sessionShadeRefreshRef.current === schedule) sessionShadeRefreshRef.current = null;
       scale?.unsubscribeVisibleLogicalRangeChange(schedule);
     };
-  }, [chartGeneration, timeframe, hiddenSessionShades]);
+  }, [chartGeneration, timeframe, enabledSessionShades]);
 
   useEffect(() => {
     const chart = chartApi.current;
@@ -3760,6 +3758,8 @@ export function MarketChart({
     top: bracketLines[level], "--bracket-offset": `${bracketLabels[level]! - bracketLines[level]!}px`,
   } as CSSProperties);
   const entryLabel = orderTool?.side === "BUY" ? "Buy Entry" : "Sell Entry";
+  const intraday = !CALENDAR_TIMEFRAMES.has(timeframe);
+  const visibleSessionShades = intraday ? sessionShades.filter(shade => enabledSessionShades.includes(shade.id)) : [];
   const entryPnl = orderTool ? compactRiskPnl(orderTool.livePnl ?? orderToolPnl(orderTool, latestCandle?.close ?? orderTool.entryPrice)) : "";
   const activeStudies = STUDIES.filter(s => s.id !== "smc" && s.id !== "patterns" && indicators[s.id]);
   const indicatorLegend = (activeStudies.length || indicators.patterns || !candlesOnly) ? <div className={indicatorHost !== undefined ? "chart-indicator-strip" : "indicator-legend lightweight-indicator-legend"}>
@@ -3777,8 +3777,8 @@ export function MarketChart({
         <div ref={chartHost} className="price-chart lightweight-chart" aria-label="Interactive TradingView Lightweight Charts candlestick chart" />
         {!normalizeTool(activeTool) && <ChartPriceCursor ref={priceCursorRef} scope={`${instrument.instrumentKey}:${timeframe}`}
           showAction={!hiddenDrawings && !lockedDrawings && !candlesOnly} formatTime={time => chartDisplayTime(time, timeframe)} onAdd={addCrosshairPriceLine}/>}
-        {sessionShades.map((shade) => <div key={shade.key} className="chart-session-shade" style={{ left: shade.left, width: shade.width, background: shade.color }} />)}
-        {sessionShades.flatMap((shade) => shade.edges.map((edge) => <span key={`${shade.key}-${edge.label}-${edge.x}`} className="chart-session-edge" style={{ left: edge.x }}>{edge.label}</span>))}
+        {visibleSessionShades.map((shade) => <div key={shade.key} className="chart-session-shade" style={{ left: shade.left, width: shade.width, background: shade.color }} />)}
+        {visibleSessionShades.flatMap((shade) => shade.edges.map((edge) => <span key={`${shade.key}-${edge.label}-${edge.x}`} className="chart-session-edge" style={{ left: edge.x }}>{edge.label}</span>))}
         {dateArrow && <div className="chart-date-arrow" style={{ left: dateArrow.x, top: Math.max(20, dateArrow.y - dateArrow.size - 3), fontSize: dateArrow.size }} aria-label="Selected date candle">↓</div>}
         {olderHistory !== "idle" && !historyMessage && paneBounds[0] && <div className="chart-older-history" style={{ top: paneBounds[0].bottom - 4 }} role="status">
           {olderHistory === "loading" ? "Loading older candles…" : olderHistory === "end" ? "Start of available history" : olderHistory === "gap" ? "No candles in this period" : "Older candles unavailable"}
@@ -3927,7 +3927,8 @@ export function MarketChart({
             </div>
           )}
         </div>
-        {!isReplay && <SessionBoard variant="chip" intraday={!CALENDAR_TIMEFRAMES.has(timeframe)} onEnableShade={id => setHiddenSessionShades(current => current.includes(id) ? current.filter(item => item !== id) : current)} hiddenShades={hiddenSessionShades} onToggleShade={(id) => setHiddenSessionShades((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])} />}
+        {!isReplay && <SessionBoard variant="chip" intraday={intraday} enabledShades={enabledSessionShades}
+          onToggleShade={id => setEnabledSessionShades(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id])} />}
         {indicatorHost !== undefined ? indicatorHost && createPortal(indicatorLegend, indicatorHost) : indicatorLegend}
         <div ref={drawingCrosshairRef} className="drawing-crosshair" hidden aria-hidden="true"><i /><b /><span /></div>
         {!hiddenDrawings && selectedDrawingId && drawingActions && !placementHint && <DrawingActionBar title={drawingTitle(drawingManager.current?.getSelectedDrawing()?.type??'drawing')} locked={!!drawingManager.current?.getSelectedDrawing()?.options.locked} disabled={lockedDrawings} position={drawingActions} onSettings={()=>openDrawingSettings(selectedDrawingId,false)} onAlert={!isReplay&&onPriceAction&&isSupportedNseInstrumentKey(instrument.instrumentKey)&&!instrument.instrumentKey.startsWith('MCX_FO|')&&['horizontal-ray','horizontal-line'].includes(drawingManager.current?.getSelectedDrawing()?.type??'')?()=>{const item=drawingManager.current?.getSelectedDrawing();const price=item?.anchors[0]?.price;if(item&&Number.isFinite(price)&&price!>0){drawingManager.current?.deselectAll();onPriceAction(price!,'alert',{id:item.id,type:item.type as DrawingAlertSource['type'],text:(item.options as DrawingPresentation).text});}}:undefined} onDuplicate={()=>drawingAction(selectedDrawingId,false,'duplicate')} onLock={()=>drawingAction(selectedDrawingId,false,'lock')} onHide={()=>drawingAction(selectedDrawingId,false,'hide')} onDelete={()=>drawingAction(selectedDrawingId,false,'delete')} onDone={()=>drawingManager.current?.deselectAll()} />}

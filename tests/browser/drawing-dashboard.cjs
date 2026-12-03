@@ -14,8 +14,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
  }
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(500);await page.screenshot({path:'outputs/drawing-dashboard.png'});
  await page.locator('.chart-tools-trigger').click();const dialog=page.getByRole('dialog',{name:'Drawing tools',exact:true});await dialog.waitFor();
- await dialog.getByRole('button',{name:'Tools',exact:true}).click();assert.ok(await dialog.locator('.drawing-tile').count()>=88);
- assert.equal(await dialog.locator('.drawing-tile-select > svg').evaluateAll(items=>items.some(e=>!e.childElementCount)),false);
+ await dialog.getByRole('button',{name:'Tools',exact:true}).click();assert.ok(await dialog.locator('.drawing-tool-select').count()>=88);
+ assert.equal(await dialog.locator('.drawing-tool-select > svg').evaluateAll(items=>items.some(e=>!e.childElementCount)),false);
  await page.getByRole('button',{name:'Close drawing tools'}).click();
  const cdp=await page.context().newCDPSession(page);
  for(const name of ['Home','P&L','Watchlist']){
@@ -23,5 +23,5 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
   await cdp.send('Input.synthesizePinchGesture',{x:190,y:400,scaleFactor:2,gestureSourceType:'touch'});
   await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>visualViewport.scale),1,`${name} must not page-zoom`);
  }
- assert.deepEqual(errors,[]);console.log('Dashboard: tools directly before Functions at four widths, 88 functional tool tiles, no page pinch-zoom on Home/P&L/Watchlist');
+ assert.deepEqual(errors,[]);console.log('Dashboard: tools directly before Functions at four widths, 88 functional tool rows, no page pinch-zoom on Home/P&L/Watchlist');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

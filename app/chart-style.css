@@ -146,6 +146,7 @@
   .chart-buy-button:hover, .chart-sell-button:hover { filter: brightness(1.08); }
 }
 .terminal-shell .chart-body > .drawing-toolbar.collapsed ~ .chart-stack .chart-session-row { left: 22px; }
+.chart-session-chip[aria-pressed="true"] { color: var(--purple); border-color: color-mix(in srgb, var(--purple) 50%, var(--line)); }
 .chart-session-chip.is-open { color: #0f9f6e; border-color: color-mix(in srgb, #12b886 55%, var(--line, #e4e7ef)); }
 .chart-session-chip.shades-off { border-style: dashed; opacity: 0.72; }
 .chart-opening-range { position: absolute; inset: 0; z-index: 3; pointer-events: none; }

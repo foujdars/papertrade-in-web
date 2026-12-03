@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useRef, useState } from "react";
 import {
   ChartNoAxesCombined,
   ChevronLeft,
@@ -23,12 +23,9 @@ import {
   TrendingUp,
   Type,
   Undo2,
-  X,
 } from "lucide-react";
 import { DRAWING_TOOL_CATALOG, type DrawingTool } from "@/components/MarketChart";
-import { AppDialog } from "./AppDialog";
-import { ChartDialogPortal } from "./ChartDialogPortal";
-import { drawingCategory } from "./DrawingToolLibrary";
+import { drawingCategory, DrawingToolList, DrawingToolSheet } from "./DrawingToolLibrary";
 import { DrawingToolIcon } from "./DrawingToolIcons";
 import { useChartPreference } from "@/lib/chart-view-preferences";
 
@@ -77,36 +74,26 @@ export function ChartDrawingToolbar({
   onToggleCollapsed?: () => void;
   onOpenObjects?: () => void;
 }) {
-  const [favorites] = useChartPreference("drawingFavorites");
+  const [favorites, setFavorites] = useChartPreference("drawingFavorites");
   const [showFavorites] = useChartPreference("showDrawingFavorites");
-  const rail = useRef<HTMLDivElement>(null);
   const groupTrigger = useRef<HTMLButtonElement>(null);
-  const [group, setGroup] = useState<{ label: string; tools: (typeof DRAWING_TOOL_CATALOG)[number][]; position: CSSProperties } | null>(null);
-  const groups = showFavorites && favorites.length
-    ? [...toolGroups, { label: "Favorites", icon: Star, tools: DRAWING_TOOL_CATALOG.filter(tool => favorites.includes(tool.id)) }]
-    : toolGroups;
-
-  function openGroup(group: (typeof groups)[number], event: MouseEvent<HTMLButtonElement>) {
-    const button = event.currentTarget;
-    groupTrigger.current = button;
-    const left = (rail.current ?? button).getBoundingClientRect().right + 6;
-    const height = window.innerHeight;
-    const top = Math.max(12, Math.min(button.getBoundingClientRect().top - 4, height - Math.min(404, height * .72) - 12));
-    setGroup({ ...group, position: { left, top } });
-  }
+  const [groupLabel, setGroupLabel] = useState<string | null>(null);
+  const favoriteGroup = { label: "Favorites", icon: Star, tools: DRAWING_TOOL_CATALOG.filter(tool => favorites.includes(tool.id)) };
+  const groups = showFavorites && (favoriteGroup.tools.length || groupLabel === favoriteGroup.label) ? [...toolGroups, favoriteGroup] : toolGroups;
+  const group = groups.find(item => item.label === groupLabel);
+  const closeGroup = () => setGroupLabel(null);
 
   return (
-    <div ref={rail} className={`drawing-toolbar ${collapsed ? "collapsed" : ""} ${className}`.trim()} role="group" aria-label="Drawing tools">
+    <div className={`drawing-toolbar ${collapsed ? "collapsed" : ""} ${className}`.trim()} role="group" aria-label="Drawing tools">
       {onToggleCollapsed && <button type="button" className="drawing-toolbar-toggle" onClick={onToggleCollapsed} aria-label={collapsed ? "Show drawing toolbar" : "Hide drawing toolbar"} aria-expanded={!collapsed} title={collapsed ? "Show tools" : "Hide tools"}>{collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}</button>}
       {!collapsed && <>
         <button type="button" className={activeTool === "cursor" ? "active" : ""} onClick={() => onSelect("cursor")} aria-label="Cursor" aria-pressed={activeTool === "cursor"} title="Cursor"><MousePointer2 size={18} /></button>
         {groups.map(category => {
           const { label, icon: Icon, tools } = category;
           const active = tools.find(tool => tool.id === activeTool);
-          return <button key={label} type="button" className={`drawing-group-trigger${active ? " active" : ""}`}
-            onClick={event => openGroup(category, event)} aria-label={label} aria-haspopup="dialog" aria-expanded={group?.label === label} title={active ? `${label} · ${active.label}` : label}>
+          return <button key={label} type="button" className={active ? "active" : ""}
+            onClick={event => { groupTrigger.current = event.currentTarget; setGroupLabel(label); }} aria-label={label} aria-haspopup="dialog" aria-expanded={groupLabel === label} title={active ? `${label} · ${active.label}` : label}>
             {active ? <DrawingToolIcon tool={active.id} /> : <Icon size={18} />}
-            <ChevronRight className="drawing-group-caret" size={9} aria-hidden="true" />
           </button>;
         })}
         <span aria-hidden="true" />
@@ -119,18 +106,13 @@ export function ChartDrawingToolbar({
         <span aria-hidden="true" />
         {onOpenObjects && <button type="button" onClick={onOpenObjects} aria-label="Object tree" aria-haspopup="dialog" title="Object tree"><ListTree size={18} /></button>}
         <button type="button" onClick={onAllTools} aria-label="All drawing tools" aria-haspopup="dialog" title="All drawing tools"><Layers3 size={18} /></button>
-        {group && <ChartDialogPortal>
-          <AppDialog className="drawing-group-dialog" style={group.position} label={group.label} returnFocus={groupTrigger} containEscape onClose={() => setGroup(null)}>
-            <header><h3>{group.label}</h3><button type="button" aria-label="Close drawing tools" onClick={() => setGroup(null)}><X size={17} /></button></header>
-            <div className="drawing-group-options">
-              {group.tools.map(tool =>
-                <button key={tool.id} type="button" aria-pressed={activeTool === tool.id} onClick={() => { onSelect(tool.id); setGroup(null); }}>
-                  <DrawingToolIcon tool={tool.id} /><span>{tool.label}</span>
-                </button>
-              )}
-            </div>
-          </AppDialog>
-        </ChartDialogPortal>}
+        {group && <DrawingToolSheet title={group.label} returnFocus={groupTrigger} onClose={closeGroup}>
+          <div className="drawing-studio-content">
+            {group.tools.length
+              ? <DrawingToolList tools={group.tools} activeTool={activeTool} favorites={favorites} setFavorites={setFavorites} onSelect={tool => { onSelect(tool); closeGroup(); }} />
+              : <p className="drawing-empty">Star a drawing tool to add it here.</p>}
+          </div>
+        </DrawingToolSheet>}
       </>}
     </div>
   );
