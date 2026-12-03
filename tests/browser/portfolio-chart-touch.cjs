@@ -71,6 +71,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright")
     const entry = page.getByRole("button", { name: /TP\/SL/ });
     await target.waitFor();
     await entry.waitFor();
+    assert.equal(await target.locator("span").textContent(), "+₹3.25");
+    assert.equal(await stop.locator("span").textContent(), "−₹3.25");
     await page.waitForFunction(() => {
       const rect = selector => document.querySelector(selector)?.getBoundingClientRect();
       const tp = rect('.risk-target-line .bracket-grip'), sl = rect('.risk-stop-line .bracket-grip'), position = rect('.bracket-entry-details');
@@ -80,12 +82,19 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright")
     const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("papertrade-protections"))[0]);
     async function drag(handle, dy, finish) {
+      const initialPrice = Number(await handle.getAttribute("aria-valuenow"));
       const box = await handle.boundingBox();
       const x = box.x + 15, y = box.y + box.height / 2;
       await touch("touchStart", [{ x, y }]);
       await touch("touchMove", [{ x, y: y + dy }]);
-      await page.locator(".bracket-preview-pnl").waitFor();
+      await page.waitForFunction(({ label, price }) => {
+        const grip = [...document.querySelectorAll(".bracket-grip")].find(element => element.getAttribute("aria-label") === label);
+        return grip && Number(grip.getAttribute("aria-valuenow")) !== price;
+      }, { label: await handle.getAttribute("aria-label"), price: initialPrice });
       const preview = Number(await handle.getAttribute("aria-valuenow"));
+      const pnl = (preview - fill.price) * fill.quantity;
+      const amount = Math.abs(pnl).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+      assert.equal(await handle.locator("span").textContent(), `${pnl < 0 ? "−" : "+"}₹${amount}`);
       assert.deepEqual(await saved(), protection, "Preview leaves the saved protection intact");
       await touch(finish, []);
       return preview;

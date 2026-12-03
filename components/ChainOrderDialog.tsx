@@ -15,7 +15,7 @@ export function ChainOrderDialog({order, onClose}: {order: BasketOrder; onClose:
     <div className="basket-title"><h2>{leg.side === "BUY" ? "Buy" : "Sell"} {order.rootLabel}</h2><button type="button" className="spread-close" aria-label="Close order" disabled={busy} onClick={onClose}><X size={16}/></button></div>
     <p>{leg.contract.kind === "FUT" ? leg.contract.symbol : leg.contract.strike.toLocaleString("en-IN") + (leg.contract.kind === "CE" ? " Call" : " Put")} · {order.expiry.slice(0,10)}</p>
     <div className="basket-total"><span>{leg.side === "BUY" ? "Maximum buy price" : "Minimum sell price"}</span><strong>{fmt.format(leg.premium)}</strong></div>
-    <label>Lots<input type="number" min="1" max="100000" step="1" value={lots} disabled={busy} onChange={e=>setLots(e.target.value)}/></label>
+    <label>Lots<input type="number" inputMode="numeric" min="1" max="100000" step="1" value={lots} disabled={busy} onChange={e=>setLots(e.target.value)}/></label>
     <p>{valid ? (Number(lots) * leg.contract.multiplier!).toLocaleString("en-IN") + " units" : "Enter whole lots."}</p>
     {error && <p role="alert">{error}</p>}
     <button className="basket-primary" disabled={!desk || !valid || busy} onClick={async () => {
