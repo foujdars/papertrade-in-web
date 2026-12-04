@@ -17,6 +17,7 @@ type Preferences = {
   smcRange: boolean;
   smcLesson: SmcKind;
   drawingFavorites: string[];
+  drawingGroupTools: Record<string, string>;
   showDrawingFavorites: boolean;
   chartStyle: ChartStyleId;
   comparedSymbols: ComparedSymbol[];
@@ -25,17 +26,21 @@ type Preferences = {
   enabledSessionShades: MarketSessionId[];
 };
 const SESSION_IDS = MARKET_SESSIONS.map(session => session.id);
-const DEFAULTS: Preferences = { magnet: false, hidden: false, smcFilters: GROUPS, smcRange: false, smcLesson: "FVG", drawingFavorites: ["trend-line", "parallel-channel", "horizontal-ray", "rectangle", "vertical-line", "horizontal-line", "volume-profile", "anchored-volume-profile", "session-volume-profile", "price-range", "fib-retracement"], showDrawingFavorites: true, chartStyle: DEFAULT_CHART_STYLE, comparedSymbols: [], compareMode: "percent", primaryLineColor: "#2962FF", enabledSessionShades: [] };
+const DEFAULTS: Preferences = { magnet: false, hidden: false, smcFilters: GROUPS, smcRange: false, smcLesson: "FVG", drawingFavorites: ["trend-line", "parallel-channel", "horizontal-ray", "rectangle", "vertical-line", "horizontal-line", "volume-profile", "anchored-volume-profile", "session-volume-profile", "price-range", "fib-retracement"], drawingGroupTools: {}, showDrawingFavorites: true, chartStyle: DEFAULT_CHART_STYLE, comparedSymbols: [], compareMode: "percent", primaryLineColor: "#2962FF", enabledSessionShades: [] };
 let snapshot = DEFAULTS;
 let cachedRaw: string | null | undefined;
 
 function normalize(value: unknown): Preferences {
   const v = value && typeof value === "object" ? value as Partial<Preferences> : {};
   const enabled = v.enabledSessionShades;
+  const groupTools = v.drawingGroupTools;
   return {
     magnet: v.magnet === true,
     hidden: v.hidden === true,
     drawingFavorites: Array.isArray(v.drawingFavorites) ? Array.from(new Set(v.drawingFavorites.filter(x => typeof x === "string" && /^[a-z0-9-]{1,60}$/.test(x)))).slice(0, 120) : DEFAULTS.drawingFavorites,
+    drawingGroupTools: groupTools && typeof groupTools === "object" && !Array.isArray(groupTools)
+      ? Object.fromEntries(Object.entries(groupTools).filter(([, id]) => typeof id === "string" && /^[a-z0-9-]{1,60}$/.test(id)))
+      : DEFAULTS.drawingGroupTools,
     showDrawingFavorites: v.showDrawingFavorites !== false,
     // An empty selection is deliberate, not a request to restore every filter.
     smcFilters: Array.isArray(v.smcFilters) ? GROUPS.filter(g => v.smcFilters!.includes(g)) : GROUPS,
