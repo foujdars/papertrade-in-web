@@ -1,5 +1,5 @@
 "use client";
-import { MousePointer2, Search, Star, X, PencilRuler } from "lucide-react";
+import { Search, Star, X, PencilRuler } from "lucide-react";
 import { useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { DRAWING_TOOL_CATALOG, type DrawingTool, type DrawingToolId } from "./MarketChart";
 import { AppDialog } from "./AppDialog";
@@ -13,6 +13,19 @@ export function drawingCategory(tool: { id: string; category: string }) {
 }
 const groups = ["Trend lines", "Gann and Fibonacci", "Patterns", "Forecasting and measurement", "Geometric shapes", "Annotation", "Visuals"];
 const categories = ["Favorites", "Tools", ...groups];
+
+export function useRememberDrawingTool() {
+  const [, setGroupTools] = useChartPreference("drawingGroupTools");
+  return (tool: DrawingToolId, fromFavorites = false) => {
+    const definition = DRAWING_TOOL_CATALOG.find(item => item.id === tool);
+    if (!definition) return;
+    setGroupTools(current => ({
+      ...current,
+      [drawingCategory(definition)]: tool,
+      ...(fromFavorites ? { Favorites: tool } : {}),
+    }));
+  };
+}
 
 export function DrawingToolSheet({ title, label = title, className = "", children, returnFocus, onClose }: {
   title: string;
@@ -33,18 +46,23 @@ export function DrawingToolSheet({ title, label = title, className = "", childre
   </ChartDialogPortal>;
 }
 
-export function DrawingToolList({ tools, activeTool, favorites, onSelect, setFavorites }: {
+export function DrawingToolList({ tools, activeTool, favorites, fromFavorites = false, onSelect, setFavorites }: {
   tools: ReadonlyArray<{ id: DrawingToolId; label: string }>;
   activeTool: DrawingTool;
   favorites: string[];
+  fromFavorites?: boolean;
   onSelect: (tool: DrawingTool) => void;
   setFavorites: Dispatch<SetStateAction<string[]>>;
 }) {
+  const rememberTool = useRememberDrawingTool();
   return <ul className="drawing-tool-list">
     {tools.map(tool => {
       const saved = favorites.includes(tool.id);
       return <li key={tool.id} className={activeTool === tool.id ? "selected" : ""}>
-        <button type="button" className="drawing-tool-select" aria-pressed={activeTool === tool.id} onClick={() => onSelect(tool.id)}>
+        <button type="button" className="drawing-tool-select" aria-pressed={activeTool === tool.id} onClick={() => {
+          rememberTool(tool.id, fromFavorites);
+          onSelect(tool.id);
+        }}>
           <DrawingToolIcon tool={tool.id} width={24} height={24} />
           <span>{tool.label}</span>
         </button>
@@ -68,11 +86,11 @@ export function DrawingToolLibrary({ activeTool, onSelect, onClose }: { activeTo
       <label className="drawing-library-search"><Search size={20} /><input aria-label="Search drawing tools" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search drawings" />{query && <button aria-label="Clear drawing search" onClick={() => setQuery("")}><X size={17} /></button>}</label>
       <nav aria-label="Drawing tool categories">{categories.map(item => <button key={item} aria-pressed={category === item && !term} className={category === item && !term ? "active" : ""} onClick={e => { setCategory(item); setQuery(""); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }); }}>{item}</button>)}</nav>
       <div className="drawing-studio-content">
-        {category === "Tools" && !term && <button className="drawing-pointer" onClick={() => choose("cursor")}><MousePointer2 size={20} />Pointer <small>Move and select drawings</small></button>}
+        {category === "Tools" && !term && <button className="drawing-pointer" onClick={() => choose("cursor")}><DrawingToolIcon tool="cursor" />Pointer <small>Move and select drawings</small></button>}
         {groups.map(group => {
           const tools = filtered.filter(t => drawingCategory(t) === group);
           return tools.length ? <section key={group} className="drawing-tool-group"><h3>{group}</h3>{group === "Patterns" && <p className="drawing-group-hint">Manual templates. Place each turning point; no automatic detection or ratio validation.</p>}{group === "Forecasting and measurement" && <p className="drawing-group-hint">Positions: place entry → stop → target. Labels show price, per-unit change and percentage; the middle ratio is reward ÷ risk. No order is placed.</p>}
-            <DrawingToolList tools={tools} activeTool={activeTool} favorites={favorites} onSelect={choose} setFavorites={setFavorites} />
+            <DrawingToolList tools={tools} activeTool={activeTool} favorites={favorites} fromFavorites={category === "Favorites" && !term} onSelect={choose} setFavorites={setFavorites} />
           </section> : null;
         })}
         {!filtered.length && <p className="drawing-empty">{term ? "No matching drawings. Try a different name." : "No favorites yet. Tap a star on any tool to keep it here."}</p>}

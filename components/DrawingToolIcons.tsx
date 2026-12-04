@@ -15,6 +15,20 @@ export const QUICK_DRAWING_TOOLS: { id: DrawingTool; label: string }[] = [
   { id: "fib-retracement", label: "Fibonacci retracement" },
 ];
 
+const patternPoints: Partial<Record<DrawingTool, ReadonlyArray<readonly [number, number]>>> = {
+  "xabcd-pattern": [[3, 20], [6, 4], [12, 16], [18, 5], [21, 20]],
+  "cypher-pattern": [[3, 18], [7, 8], [11, 14], [17, 3], [21, 20]],
+  "head-shoulders": [[2, 20], [5, 9], [8, 18], [12, 3], [16, 18], [19, 9], [22, 20]],
+  "abcd-pattern": [[3, 3], [8, 15], [14, 8], [21, 21]],
+  "triangle-pattern": [[3, 3], [5, 21], [10, 8], [15, 17], [21, 13]],
+  "three-drives": [[2, 15], [5, 21], [8, 10], [12, 16], [16, 5], [20, 11]],
+  "elliott-impulse": [[2, 21], [6, 12], [9, 17], [13, 6], [16, 11], [21, 2]],
+  "elliott-correction": [[3, 4], [8, 15], [14, 9], [21, 21]],
+  "elliott-triangle": [[2, 21], [5, 3], [9, 17], [13, 7], [17, 14], [22, 10]],
+  "elliott-double": [[3, 4], [8, 12], [14, 8], [21, 19]],
+  "elliott-triple": [[2, 4], [6, 12], [10, 7], [14, 16], [18, 11], [22, 21]],
+};
+
 export function DrawingToolIcon({ tool, ...props }: SVGProps<SVGSVGElement> & { tool: DrawingTool }) {
   const point = (x: number, y: number) => <circle key={`${x}:${y}`} cx={x} cy={y} r="2" fill="var(--surface, white)" />;
   const paths: Record<string,string> = {
@@ -27,9 +41,12 @@ export function DrawingToolIcon({ tool, ...props }: SVGProps<SVGSVGElement> & { 
     arrow:"M3 21L21 3M13 3H21V11", "arrow-marker":"M3 13L21 3L12 22L10 14Z", "arrow-mark-up":"M12 2L3 12H8V22H16V12H21Z", "arrow-mark-down":"M12 22L3 12H8V2H16V12H21Z", "rotated-rectangle":"M3 10L14 2L22 14L11 22Z", circle:"M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3", ellipse:"M12 5A10 7 0 1 0 12 19A10 7 0 1 0 12 5", triangle:"M3 3L21 21H3Z", arc:"M3 21Q22 21 21 3M3 21L21 3", curve:"M3 21Q4 4 21 3", "double-curve":"M3 21C20 24 0 0 21 3", path:"M2 20L9 9L15 15L22 3M16 3H22V9", polyline:"M3 21V3H12V12H21V21H12V12H3", brush:"M3 21L7 14L18 3Q23 1 21 6L10 17ZM3 21Q8 19 12 22L21 18", highlighter:"M3 21L8 16L5 13L13 3L21 10L11 19L8 16M2 22H18",
     "text-annotation":"M4 3H20M12 3V21M8 21H16", "anchored-text":"M4 3H20M12 3V17M8 17H16M12 17V22", note:"M3 3H21V17H13L8 22V17H3ZM7 7H17M7 11H14", "price-note":"M3 3H21V17H12V22M8 13V7H11Q15 7 13 10H8M8 11L14 15", "price-label":"M3 21V3H21V16H8L3 21", callout:"M3 4H21V16H9L3 22ZM7 8H17M7 12H14", comment:"M3 21V11Q3 3 12 3Q21 3 21 11Q21 18 12 18H6Z", "flag-mark":"M3 22V3H21L16 9L21 15H3", pin:"M12 22Q-2 7 7 3Q18 -1 21 8Q22 13 12 22ZM12 6A3 3 0 1 0 12 12A3 3 0 1 0 12 6", signpost:"M12 22V14M3 3H18L22 8L18 13H3ZM8 8H16", table:"M3 3H21V21H3ZM3 9H21M3 15H21M9 3V21",
     "cyclic-lines":"M3 2V22M8 2V22M13 2V22M18 2V22M23 2V22", "time-cycles":"M2 18A5 9 0 0 1 12 18A5 9 0 0 1 22 18", "sine-line":"M2 12C6 -5 8 -5 12 12C16 29 18 29 22 12",
+    "xabcd-pattern":"M3 20L18 5M6 4L21 20", "cypher-pattern":"M3 18L17 3M11 14L21 20", "head-shoulders":"M2 20L22 20", "triangle-pattern":"M3 3L21 13L5 21",
+    cursor:"M12 2V8M12 16V22M2 12H8M16 12H22", "heart-stamp":"M20.8 4.8a5 5 0 0 0-7.1 0L12 6.5l-1.7-1.7a5 5 0 0 0-7.1 7.1L12 21l8.8-9.1a5 5 0 0 0 0-7.1Z",
+    "smile-stamp":"M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0ZM8 14c2 4 6 4 8 0M9 9h.01M15 9h.01", "star-stamp":"M12 2l3 6.5 7 .9-5 5 1.2 7.1-6.2-3.4-6.2 3.4L7 14.4l-5-5 7-.9Z", "check-stamp":"M4 12l5 5L20 6",
   };
   const custom = paths[tool];
-  const pattern = /pattern|elliott|three-drives|head-shoulders/.test(tool);
+  const pattern = patternPoints[tool];
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
     {tool === "trend-line" && <><path d="M5 19L19 5" />{point(5,19)}{point(19,5)}</>}
     {tool === "parallel-channel" && <><path d="M3 16L16 3M8 21L21 8" />{point(3,16)}{point(16,3)}{point(13,16)}</>}
@@ -43,7 +60,6 @@ export function DrawingToolIcon({ tool, ...props }: SVGProps<SVGSVGElement> & { 
     {tool === "price-range" && <><path d="M5 4H20M5 20H20M12 7V17M9 10L12 7L15 10M9 14L12 17L15 14" />{point(5,20)}{point(20,4)}</>}
     {tool === "fib-retracement" && <><path d="M3 3H21M3 8H21M3 12H21M3 16H21M3 21H21" />{point(21,3)}{point(3,21)}</>}
     {custom && <path d={custom} />}
-    {pattern && <><path d="M3 20L6 4L12 16L18 5L21 20M3 20L18 5M6 4L21 20" />{point(3,20)}{point(6,4)}{point(12,16)}{point(18,5)}{point(21,20)}</>}
-    {tool.endsWith("-stamp") && <text x="12" y="19" textAnchor="middle" fontSize="22" fill="currentColor" stroke="none">{({"smile-stamp":"☺","star-stamp":"★","heart-stamp":"♥","check-stamp":"✓"} as Record<string,string>)[tool]}</text>}
+    {pattern && <><polyline points={pattern.map(([x, y]) => `${x},${y}`).join(" ")} />{pattern.map(([x, y]) => point(x, y))}</>}
   </svg>;
 }
