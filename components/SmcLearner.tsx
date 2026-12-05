@@ -133,7 +133,7 @@ export function SmcLearner({ candles, chart, series, timeframe, replay, dark, re
         }}>Show this example on chart →</button></>}</article>
         <h3>Examples on this chart</h3><small>Latest 30 filtered examples; at most 24 visible marks on the chart. Tap an example to understand it.</small>
         <div className="smc-examples">{recent.length ? recent.map(m => <button key={m.id} aria-pressed={selected === m.id} onClick={() => showMark(m)}><b>{m.kind} <span>{m.direction}</span></b><small>{dateText(m.confirmed)} IST · {m.status} · {m.low.toFixed(2)}{m.high !== m.low ? `–${m.high.toFixed(2)}` : ""}</small></button>) : <p>No confirmed examples for these filters yet. Load more history or try another timeframe; patterns are never fabricated.</p>}</div>
-        <p className="smc-note">Original OHLC-based teaching rules, not LuxAlgo or a Pine-script engine. No AI calls or credits while using this indicator. Definitions vary among educators; zones are candidates, not evidence of institutional orders. Uses loaded history only and does not cover every SMC methodology. Educational only, not buy/sell advice.</p>
+        <p className="smc-note">Original OHLC-based teaching rules. No AI calls or credits while using this indicator. Definitions vary among educators; zones are candidates, not evidence of institutional orders. Uses loaded history only and does not cover every SMC methodology. Educational only, not buy/sell advice.</p>
       </section>
     </div>, document.body)}
   </>;

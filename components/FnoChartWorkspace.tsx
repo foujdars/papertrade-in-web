@@ -125,6 +125,10 @@ export function FnoChartWorkspace({
   const [comparedSymbols] = useChartPreference("comparedSymbols");
   const [activeTool, setActiveTool] = useState<DrawingTool>("cursor");
   const [toolSignal, setToolSignal] = useState(0);
+  function selectDrawingTool(tool: DrawingTool) {
+    setActiveTool(tool);
+    setToolSignal(value => value + 1);
+  }
   const [chartAction, setChartAction] = useState<ChartActionRequest>();
   const [magnet, setMagnet] = useChartPreference("magnet");
   const [lockedDrawings, setLockedDrawings] = useState(false);
@@ -152,7 +156,7 @@ export function FnoChartWorkspace({
         hidden={hiddenDrawings}
         collapsed={toolbarCollapsed}
         onToggleCollapsed={() => setToolbarCollapsed((value) => !value)}
-        onSelect={(tool) => { setActiveTool(tool); setToolSignal((value) => value + 1); }}
+        onSelect={selectDrawingTool}
         onAllTools={() => setDrawingMenuOpen(true)}
         onOpenObjects={() => setChartAction(current => ({ type: "drawing-list", token: (current?.token ?? 0) + 1, instrumentKey: option.instrumentKey, timeframe }))}
         onToggleMagnet={() => setMagnet((value) => !value)}
@@ -238,6 +242,7 @@ export function FnoChartWorkspace({
               timeframe={timeframe}
               activeTool={activeTool}
               toolSignal={toolSignal}
+              onSelectDrawingTool={selectDrawingTool}
               onDrawingComplete={() => setActiveTool("cursor")}
               magnet={magnet}
               hiddenDrawings={hiddenDrawings}
@@ -290,10 +295,10 @@ export function FnoChartWorkspace({
           </AppDialog>
         </>
       )}
-      {indicatorMenuOpen && <ChartFunctionMenu indicators={indicators} onDrawing={tool=>{setActiveTool(tool);setToolSignal(value=>value+1);}} onToggleIndicator={(indicator) => setIndicators((current) => ({ ...current, [indicator]: !current[indicator] }))} onAction={(type: ChartAction) => setChartAction((current) => ({ type, token: (current?.token ?? 0) + 1, ...(type === "pine-editor" ? {instrumentKey:option.instrumentKey,timeframe} : {}) }))} onClose={() => setIndicatorMenuOpen(false)} />}
+      {indicatorMenuOpen && <ChartFunctionMenu indicators={indicators} onDrawing={selectDrawingTool} onToggleIndicator={(indicator) => setIndicators((current) => ({ ...current, [indicator]: !current[indicator] }))} onAction={(type: ChartAction) => setChartAction((current) => ({ type, token: (current?.token ?? 0) + 1 }))} onClose={() => setIndicatorMenuOpen(false)} />}
       {styleMenuOpen && <ChartStyleMenu onClose={() => setStyleMenuOpen(false)} />}
       {compareOpen && <CompareSymbolPicker instruments={compareInstruments?.length ? compareInstruments : [topInstrument, option]} currentKey={topInstrument.instrumentKey} onClose={() => setCompareOpen(false)} />}
-      {drawingMenuOpen && <DrawingToolLibrary activeTool={activeTool} onSelect={(tool) => { setActiveTool(tool); setToolSignal((value) => value + 1); }} onClose={() => setDrawingMenuOpen(false)} />}
+      {drawingMenuOpen && <DrawingToolLibrary activeTool={activeTool} onSelect={selectDrawingTool} onClose={() => setDrawingMenuOpen(false)} />}
     </section>
   );
 }

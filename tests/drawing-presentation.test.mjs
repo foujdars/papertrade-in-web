@@ -8,6 +8,27 @@ test('presentation sanitizes numeric values while preserving drawing library fla
  const value=sanitizeDrawingPresentation({visible:false,locked:true,opacity:150,textOpacity:-4,fontSize:40,lineWidth:NaN,bold:true,italic:'yes',textColor:'url(x)',timeframes:['1D','1D','<script>','15m']});
  assert.deepEqual(value,{visible:false,locked:true,opacity:100,textOpacity:0,fontSize:32,bold:true,timeframes:['1D','15m']});
 });
+test('a horizontal ray paints one plain stroke in either direction with an anchor handle on selection', () => {
+ const registry=createChartDrawingRegistry(drawing,()=>[]);
+ const ray=registry.createDrawing('horizontal-ray','plain',[{time:1,price:100}]);
+ const viewport={width:400,height:300,timeScale:{timeToCoordinate:()=>100},priceScale:{priceToCoordinate:()=>120}};
+ ray.getViewport=()=>viewport;
+ const calls=[];
+ const context=Object.fromEntries(['save','restore','beginPath','rect','clip','setLineDash','moveTo','lineTo','stroke','arc','fill','closePath'].map(method=>[method,(...args)=>calls.push([method,...args])]));
+ const draw=()=>{
+  calls.length=0;
+  ray.paneViews()[0].renderer().draw({useMediaCoordinateSpace:callback=>callback({context}),useBitmapCoordinateSpace:()=>assert.fail('Expected media coordinates')});
+  return calls.filter(([method])=>['moveTo','lineTo','stroke','arc','fill','closePath'].includes(method));
+ };
+ const lineTo=x=>[['moveTo',100,120],['lineTo',x,120],['stroke']];
+ assert.deepEqual(draw(),lineTo(400));
+ ray.setState('hovered');
+ ray.updateOptions({direction:'left'});
+ assert.deepEqual(draw(),lineTo(0));
+ assert.equal(ray.testHit({x:60,y:120},viewport),true);
+ ray.setState('selected');
+ assert.deepEqual(draw(),[...lineTo(0),['arc',100,120,4,0,Math.PI*2],['fill'],['stroke']]);
+});
 test('restored native ray retains styled text and hidden timeframe has no geometry, controls or hit',()=>{
  const frame={timeframe:'1D',calendarOffset:0};
  const registry=createChartDrawingRegistry(drawing,()=>[],undefined,undefined,frame);

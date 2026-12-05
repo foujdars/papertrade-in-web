@@ -18,7 +18,7 @@ async function showSessionRange(page){
  });
 }
 (async()=>{
- const bundle=await esbuild.build({entryPoints:['tests/browser/session-shading.fixture.jsx'],bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'feed',setup(b){b.onResolve({filter:/PineCodeEditor$/},()=>({path:'editor',namespace:'editor'}));b.onLoad({filter:/.*/,namespace:'editor'},()=>({contents:'export function PineCodeEditor(){return null}',loader:'js'}));b.onResolve({filter:/upstox-live-feed$/},()=>({path:'feed',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export async function openUpstoxLiveFeed(){return ()=>{}}',loader:'js'}));}}]});
+ const bundle=await esbuild.build({entryPoints:['tests/browser/session-shading.fixture.jsx'],bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'feed',setup(b){b.onResolve({filter:/upstox-live-feed$/},()=>({path:'feed',namespace:'qa'}));b.onLoad({filter:/.*/,namespace:'qa'},()=>({contents:'export async function openUpstoxLiveFeed(){return ()=>{}}',loader:'js'}));}}]});
  const css=[...fs.readFileSync('app/layout.tsx','utf8').matchAll(/import "\.\/(.+\.css)"/g)].map(([,f])=>fs.readFileSync('app/'+f,'utf8')).join('\n').replace(/@import[^;]+;/g,'');
  const server=http.createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/qa.js'?'application/javascript':'text/html');res.end(req.url==='/qa.js'?bundle.outputFiles[0].text:`<meta name="viewport" content="width=device-width"><style>body{margin:0}${css}</style><div id="root"></div><script src="/qa.js"></script>`);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;

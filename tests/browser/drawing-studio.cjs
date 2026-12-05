@@ -2,10 +2,8 @@ const fs=require('fs'),http=require('http'),esbuild=require('esbuild'),assert=re
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 (async()=>{
  const bundle=await esbuild.build({entryPoints:['tests/browser/drawing-studio.fixture.jsx'],bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'mock-platform-feed',setup(b){
-  b.onResolve({filter:/PineCodeEditor$/},()=>({path:'editor',namespace:'qa'}));
   b.onResolve({filter:/upstox-live-feed$/},()=>({path:'feed',namespace:'qa'}));
   b.onResolve({filter:/^@capacitor\/core$/},()=>({path:'native',namespace:'qa'}));
-  b.onLoad({filter:/^editor$/,namespace:'qa'},()=>({contents:'export function PineCodeEditor(){return null}',loader:'js'}));
   b.onLoad({filter:/^(feed|native)$/,namespace:'qa'},a=>({contents:a.path==='feed'?'export async function openUpstoxLiveFeed(){return ()=>{}}':`
     export const Capacitor={getPlatform:()=>"android",isNativePlatform:()=>true};
     export const registerPlugin=()=>({});
@@ -26,6 +24,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
    if(!localStorage.getItem('papertrade-lwc-drawings-v1:NSE_EQ|TEST'))localStorage.setItem('papertrade-lwc-drawings-v1:NSE_EQ|TEST',JSON.stringify([{id:'saved-long',type:'long-position',anchors:[{time:start+300*48,price:106},{time:start+300*57,price:103},{time:start+300*57,price:112}],style:{lineColor:'#00876b',lineWidth:1,fillColor:'#00876b',fillOpacity:.2,showLabels:true},options:{visible:true,locked:false}}]));
   },{start:start+19800});
   await page.goto('http://127.0.0.1:3231');await page.waitForFunction(()=>window.qaManager?.getAllDrawings().length===1);
+  const favoriteBar=page.getByRole('group',{name:'Favorite drawing tools'});
+  await favoriteBar.getByRole('button',{name:'Horizontal Ray',exact:true}).waitFor();
+  assert.ok(await favoriteBar.evaluate(el=>el.scrollWidth>el.clientWidth));
+  await favoriteBar.getByRole('button',{name:'Horizontal Ray',exact:true}).tap();
+  assert.equal(await favoriteBar.getByRole('button',{name:'Horizontal Ray',exact:true}).getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:'Cursor',exact:true}).tap();
   await page.waitForTimeout(500);await page.screenshot({path:'outputs/drawing-position-light.png'});
   assert.match(await page.locator('meta[name="viewport"]').getAttribute('content'),/user-scalable=no/);
   const open=()=>page.getByRole('button',{name:'Open drawing tools',exact:true}).click();
@@ -34,8 +38,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
   await dialog.getByRole('button',{name:'Favorite Long Position',exact:true}).click();
   await dialog.getByRole('button',{name:'Patterns',exact:true}).click();await dialog.getByRole('button',{name:'Favorite XABCD Pattern',exact:true}).click();
   await dialog.getByRole('button',{name:'Favorites',exact:true}).click();assert.equal(await dialog.getByRole('button',{name:'Long Position',exact:true}).count(),1);assert.equal(await dialog.getByRole('button',{name:'XABCD Pattern',exact:true}).count(),1);
+  assert.equal(await favoriteBar.getByRole('button',{name:'XABCD Pattern',exact:true,includeHidden:true}).count(),1);
   await dialog.getByRole('switch',{name:'Show favorites on chart'}).click();await page.getByRole('button',{name:'Close drawing tools'}).click();
-  assert.equal(await page.locator('.drawing-toolbar').getByRole('button',{name:'Long Position',exact:true}).count(),0);
+  await favoriteBar.waitFor({state:'detached'});
   await page.reload();await open();assert.equal(await page.getByRole('switch',{name:'Show favorites on chart'}).getAttribute('aria-checked'),'false');await page.getByRole('switch',{name:'Show favorites on chart'}).click();
   for(const width of [320,390,768,1280]){
    await page.setViewportSize({width,height:844});const b=await dialog.boundingBox();assert.ok(b.x>=0&&b.x+b.width<=width+1);assert.equal(await dialog.evaluate(e=>e.scrollWidth>e.clientWidth+1),false);
@@ -45,7 +50,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
   await dialog.getByRole('button',{name:'Short Position',exact:true}).click();assert.equal(await page.locator('[data-active]').textContent(),'short-position');await page.getByRole('button',{name:'Cursor',exact:true}).click();
   await open();await dialog.getByRole('button',{name:'Patterns',exact:true}).click();assert.equal(await dialog.locator('.drawing-tool-select').count(),14);await page.screenshot({path:'outputs/drawing-patterns.png'});
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await page.getByRole('button',{name:'Theme',exact:true}).click();await open();await page.screenshot({path:'outputs/drawing-favorites-dark.png'});
+  await dialog.getByRole('button',{name:'Unfavorite Long Position',exact:true}).click();
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+  assert.equal(await favoriteBar.getByRole('button',{name:'Long Position',exact:true}).count(),0);
+  await favoriteBar.getByRole('button',{name:'XABCD Pattern',exact:true}).waitFor();
   const groupTrigger=page.getByRole('button',{name:'Gann and Fibonacci',exact:true});
   const forecastTrigger=page.locator('.drawing-toolbar').getByRole('button',{name:'Forecasting and measurement',exact:true});
   assert.equal(await forecastTrigger.getAttribute('title'),'Forecasting and measurement · Short Position');
