@@ -4,7 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const output=path.resolve(process.env.CHART_QA_OUTPUT_DIR||'work/chart-browser-qa');fs.mkdirSync(output,{recursive:true});
 (async()=>{
  const {createServer}=await import('vite');
- const vite=await createServer({configFile:false,cacheDir:'node_modules/.vite-chart-rebuild-qa',root:process.cwd(),appType:'custom',optimizeDeps:{include:['react','react-dom/client','react-dom','react/jsx-dev-runtime','@capacitor/core','lightweight-charts-drawing','lightweight-charts','lucide-react','protobufjs','monaco-editor/esm/vs/editor/editor.api.js','monaco-editor/esm/vs/editor/editor.all.js']},resolve:{alias:{'@':process.cwd()}},server:{host:'127.0.0.1',port:3274,strictPort:true,watch:{ignored:['**/*']}},plugins:[{name:'qa-chart-rebuild',configureServer(server){server.middlewares.use(async(req,res,next)=>{
+ const vite=await createServer({configFile:false,cacheDir:'node_modules/.vite-chart-rebuild-qa',root:process.cwd(),appType:'custom',optimizeDeps:{include:['react','react-dom/client','react-dom','react/jsx-dev-runtime','@capacitor/core','lightweight-charts-drawing','lightweight-charts','lucide-react','protobufjs']},resolve:{alias:{'@':process.cwd()}},server:{host:'127.0.0.1',port:3274,strictPort:true,watch:{ignored:['**/*']}},plugins:[{name:'qa-chart-rebuild',configureServer(server){server.middlewares.use(async(req,res,next)=>{
   if(req.url?.startsWith('/api/')){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,candles:[],quotes:{}}));return;}
   if(req.url!=='/')return next();
   const css=[...fs.readFileSync('app/layout.tsx','utf8').matchAll(/import "\.\/(.+\.css)"/g)].map(([,f])=>fs.readFileSync('app/'+f,'utf8')).join('\n').replace(/@import[^;]+;/g,'');

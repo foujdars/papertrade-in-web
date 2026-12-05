@@ -55,23 +55,6 @@
   .terminal-shell[data-desktop-cleanup="true"][data-section="trade"] .desktop-chart-rail { width:48px; min-width:0; padding:4px 2px; overflow-x:hidden; scrollbar-width:thin; }
   .terminal-shell[data-desktop-cleanup="true"][data-section="trade"] .desktop-chart-rail button { min-width:0; min-height:48px; gap:4px; padding:5px 0; font-size:9px; }
 
-  .terminal-shell[data-desktop-cleanup="true"] .chart-stack[data-pine-dock] > .chart-pine-editor-host { container:pine-dock / inline-size; }
-  .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"] .pine-compact-heading { height:32px; min-height:32px; padding-inline:10px; }
-  .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"] .pine-actionbar { min-height:38px; padding:4px 10px; gap:6px; }
-  .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"] .pine-tabs { overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; gap:16px; padding-inline:10px; }
-  .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"] .pine-tabs button { flex:0 0 auto; min-height:30px; }
-  .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"] .pine-content { min-height:0; }
-  .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"] .pine-diagnostics { max-height:54px; }
-  .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"] .pine-statusbar { min-height:24px; padding-inline:10px; gap:10px; overflow-x:auto; scrollbar-width:thin; }
-  .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"][data-layout="right"] .pine-actionbar { flex-wrap:nowrap; }
-  .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"][data-layout="right"] .pine-script-title { flex-basis:auto; }
-  @container pine-dock (max-width:520px) {
-    .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"][data-layout="right"] .pine-actionbar { flex-wrap:wrap; }
-    .terminal-shell[data-desktop-cleanup="true"] .pine-editor[data-presentation="docked"][data-layout="right"] .pine-script-title { flex-basis:100%; }
-  }
-  @container pine-dock (max-width:620px) {
-    .pine-editor[data-presentation="docked"] .pine-heading-context { display:none; }
-  }
 }
 @media (min-width:1440px) and (hover:hover) and (pointer:fine) {
   .terminal-shell[data-desktop-cleanup="true"][data-section="trade"] { --desktop-header:50px; }

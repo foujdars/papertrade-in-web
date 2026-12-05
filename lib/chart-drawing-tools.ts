@@ -175,7 +175,9 @@ export function createChartDrawingRegistry(drawing: typeof import("lightweight-c
           return logical===null?null:viewport.timeScale.logicalToCoordinate(logical as Logical);
         }}};
       };
-      if(!["regression-trend","long-position","short-position","price-range","fib-retracement","volume-profile","anchored-volume-profile","session-volume-profile",...EXTRA_DRAWING_TOOLS.map(t=>t.id)].includes(type)) {
+      if (type === 'horizontal-ray') {
+        item.paneViews = () => labeledPaneViews(item);
+      } else if(!["regression-trend","long-position","short-position","price-range","fib-retracement","volume-profile","anchored-volume-profile","session-volume-profile",...EXTRA_DRAWING_TOOLS.map(t=>t.id)].includes(type)) {
         const nativeViews=item.paneViews.bind(item);
         // Preserve specialized shapes (arrowheads, channels, risk/reward, etc.)
         // while normalizing their canvas units and transparent label treatment.
@@ -250,7 +252,7 @@ export function createChartDrawingRegistry(drawing: typeof import("lightweight-c
     }
     ctx.globalAlpha=1;
     paintDrawingLabels(ctx,labels,size.width,size.height);
-    if(["selected","editing","hovered"].includes(item.state)) {
+    if (item.state === "selected" || item.state === "editing" || (item.state === "hovered" && item.type !== "horizontal-ray")) {
       ctx.setLineDash([]);ctx.lineWidth=1.5;
       for(const point of item.getControlPoints(viewport)){ctx.beginPath();ctx.arc(point.x,point.y,4,0,Math.PI*2);ctx.fillStyle=plotSize?.().dark?"#0c142b":"white";ctx.fill();ctx.stroke();}
     }

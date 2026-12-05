@@ -27,7 +27,7 @@ The server compares fresh observed quotes, approximately once a minute. Crossing
 
 Quote times must advance; stale/replayed observations cannot fire again. Transactional evaluation uses the latest persisted baseline to prevent duplicate delivery across concurrent dispatches. Editing/resuming resets the quote baseline. Custom name/message reach the server push payload. Push still requires existing account permissions, consenting devices and the configured scheduler. No live user alert was created during development.
 
-Touches between minute checks can be missed. This is not tick-continuous or bar-close alert monitoring. No unsupported email, SMS, webhook, open-ended expiry or Pine execution settings are shown.
+Touches between minute checks can be missed. This is not tick-continuous or bar-close alert monitoring. No unsupported email, SMS, webhook, open-ended expiry settings are shown.
 
 ## REA and Ghidra evidence
 

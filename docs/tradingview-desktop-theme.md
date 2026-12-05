@@ -34,7 +34,7 @@ The shipped ASAR preload has a legacy navy scrollbar fallback; current public br
 - Palette tests assert the desktop guard and exact baseline token preservation for mobile, coarse-pointer, native-wide and unrelated sections.
 - CSS parsing checks every new rule for explicit desktop/browser/chart scope.
 - Existing chart-style, drawing-tool and advanced-chart tests exercise shared chart behavior.
-- Real-app browser checks at 941/1024/1366/1440/1920 widths cover toolbar bounds, order-ticket bounds, light/dark theme, Functions/Pine Editor and drawing-tool access.
+- Real-app browser checks at 941/1024/1366/1440/1920 widths cover toolbar bounds, order-ticket bounds, light/dark theme, Functions and drawing-tool access.
 - The browser disables/enables only the new stylesheet and compares visible-element computed layout/color styles at 390/768/940 widths, on a wide Android-labelled native host, and on Home. The comparisons must be identical. This is CSS isolation evidence; native-device binary testing was not performed.
 - A real F&O component fixture verifies two-chart workspace bounds and retained order-control callbacks at 941/1024/1440/1920.
 

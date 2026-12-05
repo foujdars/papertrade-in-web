@@ -26,6 +26,7 @@ import { Ema5ReversalMarks } from "./Ema5ReversalMarks";
 import { StudyPaneLayer } from "./StudyPaneLayer";
 import { DrawingSettings, type DrawingCoordinate } from './DrawingSettings';
 import { DrawingActionBar } from './DrawingActionBar';
+import { DrawingFavoritesBar } from './DrawingToolLibrary';
 import { DrawingObjects, type DrawingObject } from './DrawingObjects';
 import { duplicateDrawingPoints, drawingTitle } from '@/lib/drawing-editing';
 import type { DrawingPresentation } from '@/lib/study-pane-drawings';
@@ -38,14 +39,6 @@ import { createProfileDataClient } from "@/lib/profile-data-client";
 import { profilePeriod } from "@/lib/profile-range";
 import { drawingLogicalAtTime, drawingTimeAtLogical } from "@/lib/drawing-coordinates";
 import { EXTRA_DRAWING_TOOLS } from "@/lib/drawing-extras";
-import { PineEditor } from "./PineEditor";
-import { DEFAULT_PINE_DOCK, PINE_DOCK_STORAGE_KEY, normalizePineDock, resizePineDock, type PineDockSettings } from '@/lib/pine-editor-layout';
-import { runPineScript } from "@/lib/pine-script";
-import type { AdvancedPineRun, PineRuntimeContext } from '@/lib/pine-runtime-types';
-import { extractPineBarColors } from '@/lib/pine-visual-layer';
-import { runPineInSandbox } from '@/lib/pine-runtime-client';
-import { createPineMarketData, pineTimeframe } from '@/lib/pine-market-data';
-import { loadAppliedPineScript, saveAppliedPineScript, type AppliedPineScript } from "@/lib/pine-workspace";
 import { ChartStudyRenderer } from "@/lib/chart-study-renderer";
 import { snapStudyCrosshair } from "@/lib/study-crosshair";
 import { bracketLabelPositions, bracketPrice, type BracketLevel } from "@/lib/chart-brackets";
@@ -223,7 +216,6 @@ export const DEFAULT_CHART_INDICATORS: ChartIndicators = {
 export type ChartAction =
   | "chart-settings"
   | "data-window"
-  | "pine-editor"
   | "drawing-list"
   | "fit"
   | "reset"
@@ -520,6 +512,7 @@ export function MarketChart({
   onOrderToolClose,
   onOrderToolExit,
   onDrawingComplete,
+  onSelectDrawingTool,
   onRemoveIndicator,
   onChartTap,
   onPrice,
@@ -566,6 +559,7 @@ export function MarketChart({
   onOrderToolClose?: () => void;
   onOrderToolExit?: () => void;
   onDrawingComplete?: () => void;
+  onSelectDrawingTool?: (tool: DrawingTool) => void;
   onRemoveIndicator?: (id: string) => void;
   onChartTap?: () => void;
   onPrice?: (value: number, timestampMs: number, previousClose?: number, updatedAtMs?: number) => void;
@@ -598,33 +592,6 @@ export function MarketChart({
   const chartStyleRef = useRef(chartStyle);
   chartStyleRef.current = chartStyle;
   const studySettingsRef = useRef(studySettings); studySettingsRef.current = studySettings;
-  const [pineEditorOpen, setPineEditorOpen] = useState(false);
-  const [pineDockSettings,setPineDockSettings]=useState(DEFAULT_PINE_DOCK);
-  const [pineCanDock,setPineCanDock]=useState(false);
-  const pineWorkspace=useRef<HTMLDivElement>(null);
-  const pineResizePointer=useRef<number|null>(null);
-  useEffect(()=>{
-    const media=window.matchMedia(DESKTOP_CHART_MEDIA),refresh=()=>setPineCanDock(media.matches&&!Capacitor.isNativePlatform());refresh();media.addEventListener('change',refresh);
-    // A wide desktop can keep the chart's full height while editing. Honour
-    // saved layouts, and leave touch/native presentation on its existing path.
-    const preferred:PineDockSettings=media.matches&&!Capacitor.isNativePlatform()
-      ? {...DEFAULT_PINE_DOCK,layout:window.innerWidth>=1280?'right':'bottom',bottom:.52}
-      : DEFAULT_PINE_DOCK;
-    setPineDockSettings(preferred);
-    try{const saved=localStorage.getItem(PINE_DOCK_STORAGE_KEY);if(saved)setPineDockSettings(normalizePineDock(JSON.parse(saved)));}catch{/* The responsive default works without storage. */}
-    return()=>media.removeEventListener('change',refresh);
-  },[]);
-  function changePineDock(update:(current:PineDockSettings)=>PineDockSettings){setPineDockSettings(current=>{const next=normalizePineDock(update(current));try{localStorage.setItem(PINE_DOCK_STORAGE_KEY,JSON.stringify(next));}catch{/* Layout still works without storage. */}return next;});}
-  const pineDock= pineEditorOpen&&pineCanDock?pineDockSettings.layout:undefined;
-  function resizePineEditor(event:ReactPointerEvent<HTMLDivElement>){
-    if(pineResizePointer.current!==event.pointerId||!pineDock||pineDock==='fullscreen')return;
-    const rect=pineWorkspace.current?.getBoundingClientRect();if(!rect)return;
-    const fraction=pineDock==='right'?(rect.right-event.clientX)/Math.max(1,rect.width):(rect.bottom-event.clientY)/Math.max(1,rect.height);
-    changePineDock(current=>resizePineDock(current,pineDock,fraction));
-  }
-  const [appliedPine, setAppliedPine] = useState<AppliedPineScript | null>(null);
-  const appliedPineRef = useRef<AppliedPineScript | null>(null);
-  const [pineStatus, setPineStatus] = useState('');
   const chartHost = useRef<HTMLDivElement>(null);
   const desktopTools = useDesktopChartTools(chartHost);
   const desktopToolsRef = useRef(false);desktopToolsRef.current=desktopTools;
@@ -635,49 +602,12 @@ export function MarketChart({
   const [localObjectsOpen,setLocalObjectsOpen]=useState(false);
   const [dismissedObjectsAction, setDismissedObjectsAction] = useState<ChartActionRequest>();
   const desktopAppliedRef=useRef<{chart:IChartApi;settings:typeof desktopSettings}|null>(null);
-  const [advancedPine, setAdvancedPine] = useState(false);
-  const advancedPineRef = useRef(false);
-  type PineRequest = {scope:string;key:string;data:Candle[];script:AppliedPineScript;chart:IChartApi;context:PineRuntimeContext;instrument:Instrument;replay:boolean};
-  const pineJob = useRef<{scope:string;key:string;controller:AbortController;timer?:ReturnType<typeof setTimeout>} | null>(null);
-  const pineCache = useRef<{scope:string;key:string;times:number[];result:AdvancedPineRun} | null>(null);
-  const pinePending = useRef<PineRequest | null>(null);
-  const pineScope = useRef('');
-  const pineColorsRef = useRef<Map<number,string>>(new Map());
-  const pinePreview = useRef<AbortController | null>(null);
-  useEffect(() => {
-    // Every chart uses the same isolated runtime and saved selection, including native apps.
-    advancedPineRef.current=true;setAdvancedPine(true);
-    const saved=loadAppliedPineScript(true);
-    appliedPineRef.current=saved;setAppliedPine(saved);setPineStatus('');
-    return()=>{pineJob.current?.controller.abort();if(pineJob.current?.timer)clearTimeout(pineJob.current.timer);pinePreview.current?.abort();};
-  }, []);
-  useEffect(()=>{
-    pineJob.current?.controller.abort();
-    if(pineJob.current?.timer)clearTimeout(pineJob.current.timer);
-    pineJob.current=null;pineCache.current=null;pinePending.current=null;pineScope.current='';clearPineBarColors();pinePreview.current?.abort();
-  },[instrument.instrumentKey,timeframe,replayCandles!==undefined,candlesOnly]);
-  async function previewAdvancedPine(source:string,inputs:AppliedPineScript['inputs']) {
-    pinePreview.current?.abort();const controller=new AbortController();pinePreview.current=controller;
-    return runPineInSandbox(source,dataRef.current.map(c=>({...c})),inputs,
-      pineRuntimeContext(),controller.signal,
-      createPineMarketData(instrument,controller.signal,replayCandles!==undefined));
-  }
-  function applyPine(script: AppliedPineScript | null) {
-    appliedPineRef.current = script;
-    saveAppliedPineScript(script,advancedPineRef.current);
-    pineJob.current?.controller.abort();
-    if(pineJob.current?.timer)clearTimeout(pineJob.current.timer);
-    pineJob.current=null;pineCache.current=null;pinePending.current=null;pineScope.current='';clearPineBarColors();
-    setAppliedPine(script);
-    setPineStatus('');
-  }
   const [editingStudy, setEditingStudy] = useState<string | null>(null);
   const [editingLine, setEditingLine] = useState<string | null>(null);
   const [selectedStudy, setSelectedStudy] = useState<string | null>(null);
   const lastStudyTap = useRef<{time:number;x:number;y:number}|null>(null);
   const activateStudyRef = useRef((id:string,x:number,y:number) => {});
   activateStudyRef.current = (id,x,y) => {
-    if (id === "script") { setPineEditorOpen(true); return; }
     setSelectedStudy(id);
   };
   useTransientBack(selectedStudy !== null, () => {setSelectedStudy(null);lastStudyTap.current=null;});
@@ -1192,85 +1122,13 @@ export function MarketChart({
       window.requestAnimationFrame(() => { if (chartApi.current === chart) scheduleOverlayRefresh(); });
     } });
   }
-  function pineRuntimeContext(): PineRuntimeContext {
-    const india=['NSE','BSE','MCX'].includes(instrument.exchange);
-    return {symbol:`${instrument.exchange}:${instrument.symbol}`,timeframe:pineTimeframe(timeframe),replay:replayCandles!==undefined,
-      timezone:india?'Asia/Kolkata':'UTC',session:india?(instrument.exchange==='MCX'?'0900-2330':'0915-1530'):'0000-0000',
-      tickSize:priceIncrement&&priceIncrement>0?priceIncrement:(india?.05:.01),currency:india?'INR':'USD',
-      type:instrument.assetType==='OPTION'?'option':instrument.assetType==='FUTURE'?'futures':instrument.assetType==='INDEX'?'index':instrument.exchange==='DELTA'?'crypto':'stock',pointValue:instrument.assetType==='OPTION'||instrument.assetType==='FUTURE'?undefined:1};
-  }
-  function clearPineBarColors() {
-    if(!pineColorsRef.current.size)return;
-    pineColorsRef.current=new Map();
-    paintPriceSeries();
-  }
-  function startPineJob(request: PineRequest) {
-    const controller=new AbortController();
-    const job={scope:request.scope,key:request.key,controller,timer:undefined as ReturnType<typeof setTimeout>|undefined};
-    pineJob.current=job;
-    job.timer=setTimeout(()=>{
-      const latest=pinePending.current?.scope===job.scope?pinePending.current:request;
-      job.key=latest.key;
-      void runPineInSandbox(latest.script.source,latest.data,latest.script.inputs,latest.context,controller.signal,
-        createPineMarketData(latest.instrument,controller.signal,latest.replay))
-        .then(result=>finish(result))
-        .catch(error=>{
-          if(controller.signal.aborted)return;
-          finish({plots:[],levels:[],levelStyles:[],overlay:false,title:latest.script.name,inputs:[],alerts:[],
-            error:error instanceof Error?error.message:'Execution failed.',strategy:null,logs:[],warnings:[],runtime:'PineTS',drawings:[],fills:[],visuals:[]});
-        });
-      function finish(result:AdvancedPineRun) {
-        if(controller.signal.aborted||pineJob.current!==job||pineScope.current!==job.scope||chartApi.current!==latest.chart)return;
-        pineCache.current={scope:job.scope,key:latest.key,times:latest.data.map(c=>c.time),result};
-        pineJob.current=null;
-        pineColorsRef.current=result.error?new Map():extractPineBarColors(result.visuals);
-        paintPriceSeries();
-        const pending=pinePending.current;
-        syncIndicatorData(pending?.scope===job.scope?pending.data:dataRef.current);
-      }
-    },150);
-  }
   function syncIndicatorData(data = dataRef.current) {
     const chart = chartApi.current;
     if (!chart) return;
     if (!studyRenderer.current) studyRenderer.current = new ChartStudyRenderer(chart, epoch => chartTimeFromEpoch(epoch, timeframe));
     const old = studyRenderer.current.signature;
     studyRenderer.current.comparisons=comparisonRef.current;
-    const script = !candlesOnly ? appliedPineRef.current : null;
-    let pineResult: ReturnType<typeof runPineScript> | AdvancedPineRun | null = null;
-    if (script && advancedPineRef.current) {
-      const context=pineRuntimeContext();
-      const scope=JSON.stringify([instrument.instrumentKey,timeframe,script.source,script.inputs,replayCandles!==undefined,context]);
-      const key=JSON.stringify(data);
-      if(pineScope.current!==scope){
-        pineJob.current?.controller.abort();
-        if(pineJob.current?.timer)clearTimeout(pineJob.current.timer);
-        pineJob.current=null;pineCache.current=null;pinePending.current=null;
-        pineScope.current=scope;clearPineBarColors();
-      }
-      const snapshot=data.map(c=>({...c}));
-      const request:PineRequest={scope,key,data:snapshot,script,chart,context,instrument,replay:replayCandles!==undefined};
-      pinePending.current=request;
-      const cache=pineCache.current;
-      // Preserve completed values during ordinary quote updates. A changed history
-      // origin cannot reuse bar_index drawings or index-based plot arrays safely.
-      const compatible=cache?.scope===scope&&cache.times.length<=data.length&&cache.times.every((time,index)=>data[index]?.time===time);
-      if(compatible)pineResult=cache.result;
-      else if(pineColorsRef.current.size)clearPineBarColors();
-      if(cache?.key!==key&&!pineJob.current)startPineJob(request);
-    } else if(script) {
-      clearPineBarColors();
-      pineResult=runPineScript(script.source,data,script.inputs);
-    } else {
-      pineJob.current?.controller.abort();
-      if(pineJob.current?.timer)clearTimeout(pineJob.current.timer);
-      pineJob.current=null;pineCache.current=null;pinePending.current=null;pineScope.current='';clearPineBarColors();
-    }
-    const closedIndex = data.length - 2;
-    const triggered = pineResult?.alerts.filter(alert => closedIndex >= 0 && alert.values[closedIndex]).map(alert => alert.title) ?? [];
-    const status = pineResult?.error ? `Script error: ${pineResult.error}` : pineResult?.alerts.length ? `${triggered.length ? 'Closed bar: '+triggered.join(', ') : 'No condition on previous closed bar'} · chart open only` : script && advancedPineRef.current && pineJob.current ? (pineResult?'Updating Pine script…':'Running Pine script…') : '';
-    setPineStatus(previous => previous === status ? previous : status);
-    studyRenderer.current.sync(indicatorsRef.current, studySettingsRef.current, timeframe, data, pineResult ? {result:pineResult} : undefined);
+    studyRenderer.current.sync(indicatorsRef.current, studySettingsRef.current, timeframe, data);
     if (compareModeRef.current === "pane" && compareSeries.current.size) {
       const comparePane = Math.max(1, ...studyRenderer.current.bundles.map((bundle) => bundle.pane + 1));
       overlayComparedRef.current.forEach((item,index) => compareSeries.current.get(item.instrumentKey)?.moveToPane(comparePane+index));
@@ -1329,14 +1187,6 @@ export function MarketChart({
     return point.color===MARKET_GREEN?{...point,color:colors.up}:point.color===MARKET_RED?{...point,color:colors.down}:point;
   }
 
-  function pineStylePoint<T extends {color?:string;wickColor?:string;borderColor?:string}>(point:T,epoch:number,candle?:Candle,averageVolume?:number,volumeColors?:ReturnType<typeof resolveDesktopChartColors>):T {
-    if(volumeColors&&candle&&averageVolume!==undefined){
-      point={...point,...desktopVolumeCandleColors(candle,averageVolume,volumeColors)};
-    }
-    if(!advancedPineRef.current||!['candles','hollow-candles','volume-candles','bars'].includes(chartStyleRef.current))return point;
-    const color=pineColorsRef.current.get(epoch);
-    return color?{...point,color,wickColor:color,borderColor:color}:point;
-  }
   function paintPriceSeries(candles = dataRef.current) {
     const series = candleSeries.current;
     if (!series) return;
@@ -1344,7 +1194,12 @@ export function MarketChart({
     const palette=currentCanvasPalette();
     const averageVolume=style==='volume-candles'?averageCandleVolume(candles):undefined;
     const volumeColors=style==='volume-candles'?resolveDesktopChartColors(desktopSettingsRef.current,palette):undefined;
-    const points = styleSeriesData(candles, style, timeframe).map((point,index)=>pineStylePoint(themedStylePoint(point,palette),Number(candles[index]?.time),candles[index],averageVolume,volumeColors));
+    const points = styleSeriesData(candles, style, timeframe).map((point, index) => {
+      const themed = themedStylePoint(point, palette);
+      return volumeColors && averageVolume !== undefined && candles[index]
+        ? { ...themed, ...desktopVolumeCandleColors(candles[index], averageVolume, volumeColors) }
+        : themed;
+    });
     series.setData(points as never);
     const source = prepareStyleCandles(candles, style);
     if (hlcSeries.current && style === "hlc-area") {
@@ -1364,7 +1219,8 @@ export function MarketChart({
     const point = source.at(-1);
     if (!point) return;
     const palette=currentCanvasPalette(),volumeColors=style==='volume-candles'?resolveDesktopChartColors(desktopSettingsRef.current,palette):undefined;
-    series.update(pineStylePoint(themedStylePoint(toStyleSeriesPoint(point, source, source.length - 1, style, chartTimeFromEpoch(Number(point.time), timeframe)),palette),Number(point.time),point,style==='volume-candles'?averageCandleVolume(source):undefined,volumeColors) as never);
+    const themed = themedStylePoint(toStyleSeriesPoint(point, source, source.length - 1, style, chartTimeFromEpoch(Number(point.time), timeframe)), palette);
+    series.update((volumeColors ? { ...themed, ...desktopVolumeCandleColors(point, averageCandleVolume(source), volumeColors) } : themed) as never);
     if (hlcSeries.current && style === "hlc-area") {
       hlcSeries.current.high.update({ time: chartTimeFromEpoch(Number(point.time), timeframe), value: point.high });
       hlcSeries.current.low.update({ time: chartTimeFromEpoch(Number(point.time), timeframe), value: point.low });
@@ -1614,7 +1470,7 @@ export function MarketChart({
   useEffect(() => {
     indicatorsRef.current = indicators;
     syncIndicators(indicators);
-  }, [indicators, studySettings, comparisonData, appliedPine, candlesOnly, advancedPine]);
+  }, [indicators, studySettings, comparisonData, candlesOnly]);
 
   useEffect(() => {
     visibleBarsRef.current = visibleBars;
@@ -1762,10 +1618,6 @@ export function MarketChart({
       if(desktopToolsRef.current&&(!chartAction.instrumentKey||chartAction.instrumentKey===instrument.instrumentKey)&&(!chartAction.timeframe||chartAction.timeframe===timeframe)){
         if(chartAction.type==='chart-settings')setChartSettingsOpen(true);else setDataWindowOpen(value=>!value);
       }return;
-    }
-    if(chartAction?.type === "pine-editor") {
-      if((!chartAction.instrumentKey || chartAction.instrumentKey===instrument.instrumentKey) && (!chartAction.timeframe || chartAction.timeframe===timeframe)) setPineEditorOpen(true);
-      return;
     }
     const chart = chartApi.current;
     if (!chartAction || chartAction.type === "drawing-list" || !chart) return;
@@ -3762,16 +3614,14 @@ export function MarketChart({
   const visibleSessionShades = intraday ? sessionShades.filter(shade => enabledSessionShades.includes(shade.id)) : [];
   const entryPnl = orderTool ? compactRiskPnl(orderTool.livePnl ?? orderToolPnl(orderTool, latestCandle?.close ?? orderTool.entryPrice)) : "";
   const activeStudies = STUDIES.filter(s => s.id !== "smc" && s.id !== "patterns" && indicators[s.id]);
-  const indicatorLegend = (activeStudies.length || indicators.patterns || !candlesOnly) ? <div className={indicatorHost !== undefined ? "chart-indicator-strip" : "indicator-legend lightweight-indicator-legend"}>
+  const indicatorLegend = (activeStudies.length || indicators.patterns || desktopTools && !candlesOnly) ? <div className={indicatorHost !== undefined ? "chart-indicator-strip" : "indicator-legend lightweight-indicator-legend"}>
     {desktopTools&&!candlesOnly&&<span className="desktop-chart-tools"><button type="button" className="indicator-strip-control" aria-label="Chart settings" title="Chart settings" onClick={()=>setChartSettingsOpen(true)}><Settings2 size={14}/>Settings</button><button type="button" className="indicator-strip-control" aria-label="Data window" aria-pressed={dataWindowOpen} title="Inspect candle data" onClick={()=>setDataWindowOpen(value=>!value)}><TableProperties size={14}/></button><button type="button" className="indicator-strip-control" aria-label="Object tree" title="Manage chart drawings" onClick={()=>setLocalObjectsOpen(true)}><ListTree size={14}/></button></span>}
-    {!candlesOnly && <button type="button" className="indicator-strip-control" onClick={()=>setPineEditorOpen(true)} aria-label="Open Pine Editor" title="Write and run a Pine indicator">Pine Editor</button>}
-    {!candlesOnly && appliedPine && <><button type="button" className="indicator-strip-control" onClick={()=>setPineEditorOpen(true)} aria-label={`Edit Pine script ${appliedPine.name}`}><i style={{background:'#8054da'}}/>{appliedPine.name}</button><button type="button" className="indicator-strip-control" onClick={()=>applyPine(null)} aria-label="Remove Pine script" title="Remove Pine script"><X size={13}/></button>{pineStatus && <small role="status" style={{color:pineStatus.startsWith('Script error:')?'var(--red,#dc2626)':'var(--muted)'}}>{pineStatus}</small>}</>}
     {indicators.patterns && <button type="button" className="indicator-strip-control chart-pattern-chip" onClick={(event) => activateStudyRef.current("patterns", event.clientX, event.clientY)} aria-label="Candlestick pattern actions" title="Tap for function actions"><i style={{ background: "var(--purple, #8054d9)" }} />Patterns</button>}
     {activeStudies.map(s => { const c = studySettings[s.id] ?? studyDefaults(s.id); const latest = studySummaries.find(v => v.id === s.id); const title = studyTitle(s.id,c); return <button key={s.id} className="indicator-strip-control" style={{opacity:c.hidden ? .5 : 1}} onClick={e => activateStudyRef.current(s.id,e.clientX,e.clientY)} aria-label={`Indicator actions for ${s.id === 'ema' ? title : s.name}`} title={`${title} · Tap for indicator actions`}><i style={{background:c.colors[0]}}/>{title}{!["opening-range", "previous-day", "prior-levels", "anchored-vwap", "psbb"].includes(s.id) && <b>{latest?.value?.toFixed(2) ?? "—"}</b>}</button>; })}
   </div> : null;
   return (
-    <div ref={pineWorkspace} className="chart-stack lightweight-stack" data-desktop-tools={desktopTools} data-data-window={desktopTools&&dataWindowOpen} data-chart-theme={chartTheme} data-pine-dock={pineDock} style={pineDock?{'--pine-dock-size':`${(pineDock==='right'?pineDockSettings.right:pineDockSettings.bottom)*100}%`} as CSSProperties:undefined}>
-      {desktopTools&&dataWindowOpen&&<ChartDataWindow snapshot={chartDataSnapshot(dataRef.current,hoveredCandle?.scope===legendScope?hoveredCandle.time:null,(studyRenderer.current?.bundles??[]).map(bundle=>({id:bundle.id,title:bundle.id==='script'?appliedPine?.name??'Pine script':studyTitle(bundle.id,bundle.config),result:bundle.result})))} symbol={instrument.symbol} timeframe={timeframe} timezone={['NSE','BSE','MCX'].includes(instrument.exchange)?'Asia/Kolkata':'UTC'} hovered={hoveredCandle?.scope===legendScope&&hoveredCandle.time!=null} onClose={()=>setDataWindowOpen(false)}/>}
+    <div className="chart-stack lightweight-stack" data-desktop-tools={desktopTools} data-data-window={desktopTools&&dataWindowOpen} data-chart-theme={chartTheme}>
+      {desktopTools&&dataWindowOpen&&<ChartDataWindow snapshot={chartDataSnapshot(dataRef.current,hoveredCandle?.scope===legendScope?hoveredCandle.time:null,(studyRenderer.current?.bundles??[]).map(bundle=>({id:bundle.id,title:studyTitle(bundle.id,bundle.config),result:bundle.result})))} symbol={instrument.symbol} timeframe={timeframe} timezone={['NSE','BSE','MCX'].includes(instrument.exchange)?'Asia/Kolkata':'UTC'} hovered={hoveredCandle?.scope===legendScope&&hoveredCandle.time!=null} onClose={()=>setDataWindowOpen(false)}/>}
       {desktopTools&&chartSettingsOpen&&<DesktopChartSettingsDialog palette={currentCanvasPalette()} onClose={()=>setChartSettingsOpen(false)} theme={chartTheme} symbol={instrument.symbol} chartStyle={chartStyle}/>}
       <div className="price-chart-wrap lightweight-chart-wrap" onPointerLeave={event => { if (event.pointerType !== 'touch') setPriceCursor(null); }}>
         <div ref={chartHost} className="price-chart lightweight-chart" aria-label="Interactive TradingView Lightweight Charts candlestick chart" />
@@ -3791,13 +3641,6 @@ export function MarketChart({
         {studySummaries.map(study => {
           const pane = paneBounds[study.pane];
           if (study.pane === 0 || !pane) return null;
-          if (study.id === "script") return (
-            <div className="study-pane-heading" key={study.id} style={{ top: pane.top + 4 }}>
-              <button className="study-pane-title" onClick={() => setPineEditorOpen(true)}>{appliedPine?.name ?? "Pine script"}</button>
-              <button aria-label="Edit Pine script" onClick={() => setPineEditorOpen(true)}><Settings2 size={13}/></button>
-              <button aria-label="Remove Pine script" onClick={() => applyPine(null)}><X size={13}/></button>
-            </div>
-          );
           const config = studySettings[study.id] ?? studyDefaults(study.id);
           const title = studyTitle(study.id, config);
           return (
@@ -3999,13 +3842,7 @@ export function MarketChart({
           </div>
         )}
       </div>
-      {pineDock&&pineDock!=='fullscreen'&&<div className="chart-pine-resizer" role="separator" tabIndex={0} aria-label="Resize Pine Editor" aria-orientation={pineDock==='right'?'vertical':'horizontal'} aria-valuemin={25} aria-valuemax={75} aria-valuenow={Math.round(pineDockSettings[pineDock]*100)}
-        onPointerDown={event=>{event.preventDefault();pineResizePointer.current=event.pointerId;event.currentTarget.setPointerCapture(event.pointerId);}}
-        onPointerMove={resizePineEditor}
-        onPointerUp={event=>{resizePineEditor(event);pineResizePointer.current=null;event.currentTarget.releasePointerCapture(event.pointerId);}}
-        onPointerCancel={()=>{pineResizePointer.current=null;}}
-        onKeyDown={event=>{if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?.25:event.key==='End'?.75:pineDockSettings[pineDock]+(['ArrowLeft','ArrowUp'].includes(event.key)?.025:-.025);changePineDock(current=>resizePineDock(current,pineDock,next));}}/>}
-      {pineEditorOpen&&<div className="chart-pine-editor-host" data-docked={!!pineDock}><PineEditor key={`${advancedPine}:${instrument.instrumentKey}:${timeframe}`} advanced={advancedPine} presentation={pineDock?'docked':'overlay'} layout={pineDockSettings.layout} onLayoutChange={pineCanDock?layout=>changePineDock(current=>({...current,layout})):undefined} onRun={previewAdvancedPine} onCancelRun={()=>pinePreview.current?.abort()} candles={dataRef.current} applied={appliedPine} onApply={applyPine} onClose={()=>{pinePreview.current?.abort();setPineEditorOpen(false);}} symbol={instrument.symbol} timeframe={timeframe} theme={chartTheme}/></div>}
+      {onSelectDrawingTool && !lockedDrawings && !hiddenDrawings && !candlesOnly && <DrawingFavoritesBar activeTool={activeTool} onSelect={onSelectDrawingTool} />}
     </div>
   );
 }

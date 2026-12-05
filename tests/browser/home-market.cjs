@@ -1,7 +1,7 @@
 const fs=require('fs'),http=require('http'),esbuild=require('esbuild'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 (async()=>{
- const build=await esbuild.build({entryPoints:['tests/browser/home-market.fixture.jsx'],bundle:true,external:['monaco-editor/*'],write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'}});
+ const build=await esbuild.build({entryPoints:['tests/browser/home-market.fixture.jsx'],bundle:true,write:false,format:'iife',platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'}});
  const css=[...fs.readFileSync('app/layout.tsx','utf8').matchAll(/import "\.\/(.+\.css)"/g)].map(([,f])=>fs.readFileSync('app/'+f,'utf8')).join('\n').replace(/@import[^;]+;/g,'');
  const gain={symbol:'BHARTIARTL',name:'Bharti Airtel',price:1785.4,change:3.28,volume:120000,tradedValue:null,note:null},loss={...gain,symbol:'RELIANCE',name:'Reliance Industries',change:-2.12};
  const watch=[gain,loss,{...gain,symbol:'HDFCBANK',change:1.2},{...gain,symbol:'INFY',change:0}];

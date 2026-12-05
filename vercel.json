@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "npm run build:pine && next build && node scripts/verify-coach-assets.mjs",
+  "buildCommand": "next build && node scripts/verify-coach-assets.mjs",
   "functions": {
     "app/api/silver-options/route.ts": {
       "regions": [

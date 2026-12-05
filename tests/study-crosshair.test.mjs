@@ -40,12 +40,11 @@ test('price and other indicator panes, pointer exit and missing RSI history do n
   assert.deepEqual(calls, []);
 });
 
-test('drawing and crosshair projection use the oscillator series when the first Pine plot is force_overlay',()=>{
- const price={coordinateToPrice:y=>1000-y},oscillator={coordinateToPrice:y=>100-y};
- const bundle={id:'script',pane:1,series:[price,oscillator],seriesPanes:[0,1]};
+test('drawing coordinates use the primary series in an indicator pane',()=>{
+ const oscillator={coordinateToPrice:y=>100-y},smoothing={coordinateToPrice:y=>200-y};
+ const bundle={id:'rsi',pane:1,series:[oscillator,smoothing]};
  const chart={panes:()=>[{getHeight:()=>300},{getHeight:()=>100}]};
  assert.equal(studyPaneSeries(bundle),oscillator);
- assert.deepEqual(locateStudyPane(chart,[bundle],350),{studyId:'script',value:50,y:350});
+ assert.deepEqual(locateStudyPane(chart,[bundle],350),{studyId:'rsi',value:50,y:350});
  assert.equal(locateStudyPane(chart,[bundle],150),null);
- assert.equal(studyPaneSeries({pane:1,series:[oscillator]}),oscillator,'legacy single-pane studies retain their primary series');
 });

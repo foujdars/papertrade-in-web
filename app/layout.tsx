@@ -44,7 +44,6 @@ import "./home-density.css";
 import "./desktop-workspace.css";
 import "./desktop-market-design.css";
 import "./desktop-tabbed-workspace.css";
-import "./pine-editor.css";
 import "./tradingview-desktop.css";
 import "./desktop-chart-settings.css";
 import "./desktop-chart-workspace.css";

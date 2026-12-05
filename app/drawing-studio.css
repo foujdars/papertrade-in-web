@@ -92,6 +92,39 @@
 .drawing-favorites-switch i { display: block; width: 19px; height: 19px; border-radius: 50%; background: white; transition: transform 120ms; }
 .drawing-favorites-switch[aria-checked="true"] { background: var(--purple); }
 .drawing-favorites-switch[aria-checked="true"] i { transform: translateX(17px); }
+.drawing-favorites-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--line, #e4e7ef);
+  background: var(--surface, #fff);
+  color: var(--muted, #65708a);
+}
+.drawing-favorites-bar > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.drawing-favorites-bar > button:is(:hover, [aria-pressed="true"]) { color: var(--purple, #753bce); background: var(--purple-soft, #f1ebff); }
+.drawing-favorites-bar > button:focus-visible { outline: 2px solid var(--purple, #753bce); outline-offset: -2px; }
+@media (pointer: coarse) {
+  .drawing-favorites-bar > button { width: 44px; height: 44px; }
+}
 @media (max-width: 760px) {
   .terminal-shell[data-section="trade"]:has(.permanent-trade-footer):not(:has(.fno-focus-workspace)) .drawing-tool-sheet {
     --drawing-sheet-offset: calc(var(--mobile-nav-height, 56px) + var(--mobile-trade-footer-height, 84px));

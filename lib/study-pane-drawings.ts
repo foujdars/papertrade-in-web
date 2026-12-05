@@ -52,11 +52,11 @@ export function formatStudyValue(value: number) {
   return value.toFixed(4);
 }
 
-export function studyPaneSeries<T>(bundle:{pane:number;series:T[];seriesPanes?:number[]}|null|undefined):T|undefined {
-  return bundle?.series[bundle.seriesPanes?.indexOf(bundle.pane)??0];
+export function studyPaneSeries<T>(bundle:{series:T[]}|null|undefined):T|undefined {
+  return bundle?.series[0];
 }
 
-export function locateStudyPane(chart: { panes: () => Array<{ getHeight: () => number }> }, bundles: Array<{ id: string; pane: number; seriesPanes?:number[]; series: Array<{ coordinateToPrice: (y: number) => number | null }> }>, y: number) {
+export function locateStudyPane(chart: { panes: () => Array<{ getHeight: () => number }> }, bundles: Array<{ id: string; pane: number; series: Array<{ coordinateToPrice: (y: number) => number | null }> }>, y: number) {
   let top = 0;
   const panes = chart.panes();
   let paneIndex = -1;

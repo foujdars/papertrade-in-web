@@ -106,7 +106,7 @@ restrictions, force-stop, permission denial and network outages can prevent
 delivery. Closed-app delivery has **not** been verified with a real device yet.
 
 SMC technical alerts are intentionally excluded. Email, SMS, webhook, automatic
-orders, Pine execution, AI inference and multi-condition rules are not included.
+orders, AI inference and multi-condition rules are not included.
 
 ## Verification
 

@@ -75,6 +75,25 @@ export function DrawingToolList({ tools, activeTool, favorites, fromFavorites = 
   </ul>;
 }
 
+export function DrawingFavoritesBar({ activeTool, onSelect }: { activeTool: DrawingTool; onSelect: (tool: DrawingTool) => void }) {
+  const [favorites] = useChartPreference("drawingFavorites");
+  const [showFavorites] = useChartPreference("showDrawingFavorites");
+  const rememberTool = useRememberDrawingTool();
+  if (!showFavorites) return null;
+
+  const tools = favorites.flatMap(id => DRAWING_TOOL_CATALOG.find(tool => tool.id === id) ?? []);
+  if (!tools.length) return null;
+
+  return <div className="drawing-favorites-bar" role="group" aria-label="Favorite drawing tools">
+    {tools.map(tool => <button key={tool.id} type="button" aria-label={tool.label} aria-pressed={activeTool === tool.id} title={tool.label} onClick={() => {
+      rememberTool(tool.id, true);
+      onSelect(tool.id);
+    }}>
+      <DrawingToolIcon tool={tool.id} />
+    </button>)}
+  </div>;
+}
+
 export function DrawingToolLibrary({ activeTool, onSelect, onClose }: { activeTool: DrawingTool; onSelect: (tool: DrawingTool) => void; onClose: () => void }) {
   const [query, setQuery] = useState(""), [category, setCategory] = useState("Favorites");
   const [favorites, setFavorites] = useChartPreference("drawingFavorites");

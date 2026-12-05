@@ -498,6 +498,10 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
   const [undoSignal, setUndoSignal] = useState(0);
   const [redoSignal, setRedoSignal] = useState(0);
   const [toolSignal, setToolSignal] = useState(0);
+  function selectDrawingTool(tool: DrawingTool) {
+    setActiveTool(tool);
+    setToolSignal(value => value + 1);
+  }
   const [magnet, setMagnet] = useChartPreference("magnet");
   const [hiddenDrawings, setHiddenDrawings] = useChartPreference("hidden");
   const [chartStyle] = useChartPreference("chartStyle");
@@ -3344,7 +3348,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
               hidden={hiddenDrawings}
               collapsed={desktopBrowser ? desktopDrawingCollapsed : tradeToolbarCollapsed}
               onToggleCollapsed={() => { if (desktopBrowser) setDesktopDrawingCollapsed(value => !value); else setTradeToolbarCollapsed(value => !value); }}
-              onSelect={(tool) => { setActiveTool(tool); setToolSignal((value) => value + 1); }}
+              onSelect={selectDrawingTool}
               onAllTools={() => setShowDrawingLibrary(true)}
               onOpenObjects={() => setChartAction(current => ({ type: "drawing-list", token: (current?.token ?? 0) + 1, instrumentKey: selected.instrumentKey, timeframe }))}
               onToggleMagnet={() => setMagnet((value) => !value)}
@@ -3354,8 +3358,8 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
               onToggleHidden={() => setHiddenDrawings((value) => !value)}
               onClear={() => setClearSignal((value) => value + 1)}
             />
-            {showDrawingLibrary && <DrawingToolLibrary activeTool={activeTool} onSelect={(tool) => { setActiveTool(tool); setToolSignal((value) => value + 1); }} onClose={() => setShowDrawingLibrary(false)} />}
-            {showChartFunctions && <ChartFunctionMenu indicators={indicators} onToggleIndicator={toggleIndicator} onDrawing={tool=>{setActiveTool(tool);setToolSignal(value=>value+1);}} onAction={(type: ChartAction) => setChartAction((current) => ({ type, token: (current?.token ?? 0) + 1, ...((type === "drawing-list" || type === "pine-editor") ? { instrumentKey: selected.instrumentKey, timeframe } : {}) }))} onClose={() => setShowChartFunctions(false)} />}
+            {showDrawingLibrary && <DrawingToolLibrary activeTool={activeTool} onSelect={selectDrawingTool} onClose={() => setShowDrawingLibrary(false)} />}
+            {showChartFunctions && <ChartFunctionMenu indicators={indicators} onToggleIndicator={toggleIndicator} onDrawing={selectDrawingTool} onAction={(type: ChartAction) => setChartAction((current) => ({ type, token: (current?.token ?? 0) + 1, ...(type === "drawing-list" ? { instrumentKey: selected.instrumentKey, timeframe } : {}) }))} onClose={() => setShowChartFunctions(false)} />}
             {showTimeframeMenu && <ChartTimeframeMenu current={timeframe} onSelect={(period) => { chooseTimeframe(period); setShowTimeframeMenu(false); }} onClose={() => setShowTimeframeMenu(false)} />}
             {showChartStyleMenu && <ChartStyleMenu onClose={() => setShowChartStyleMenu(false)} />}
             {showComparePicker && <CompareSymbolPicker instruments={tradingUniverse} currentKey={selected.instrumentKey} onClose={() => setShowComparePicker(false)} />}
@@ -3369,6 +3373,7 @@ export function TradingDashboard({ initialOptionBuilder }: { initialOptionBuilde
                 historyRequest={chartHistory}
                 activeTool={activeTool}
                 toolSignal={toolSignal}
+                onSelectDrawingTool={selectDrawingTool}
                 magnet={magnet}
                 hiddenDrawings={hiddenDrawings}
                 candlesOnly={hiddenDrawings}

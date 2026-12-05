@@ -383,6 +383,7 @@ export function AdvancedChartWorkspace({
             timeframe={timeframe}
             activeTool={activeTool}
             toolSignal={toolSignal}
+            onSelectDrawingTool={selectTool}
             onDrawingComplete={() => setActiveTool("cursor")}
             onRemoveIndicator={id=>setIndicators(current=>({...current,[id]:false}))}
             magnet={magnet}
